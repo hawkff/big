@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="presentation_controls">Presentation controls</string>
+    <string name="presentation_controls_short">Controls</string>
+    <string name="presentation_mirror">Mirror sign</string>
+    <string name="presentation_lock">Lock presentation</string>
+    <string name="presentation_unlock">Unlock</string>
+    <string name="presentation_ticker">Ticker</string>
+    <string name="presentation_ticker_speed">Ticker speed: %1$d dp per second</string>
+    <string name="presentation_timed">Timed advance</string>
+    <string name="presentation_slide_duration">Time per slide: %1$d seconds</string>
+    <string name="presentation_repeat">Repeat deck</string>
+    <string name="presentation_slide">%1$s — slide %2$d of %3$d</string>
+    <string name="presentation_previous">Previous slide</string>
+    <string name="presentation_next">Next slide</string>
+    <string name="presentation_play">Play</string>
+    <string name="presentation_pause">Pause</string>
+    <string name="presentation_stop">Stop</string>
+    <string name="presentation_reduced_motion">Ticker, timed advance and attention flash are unavailable when system animations are off.</string>
+    <string name="presentation_flash">Attention flash</string>
+    <string name="presentation_flash_red">Attention flash is off for saturated red sign colors.</string>
+    <string name="presentation_flash_notice_title">Flashing sign</string>
+    <string name="presentation_flash_notice">Attention flash swaps the sign colors up to 3 times, no more than twice per second. Flashing light can affect people with photosensitive epilepsy. You can turn it off in Presentation settings.</string>
+    <string name="presentation_flash_confirm">Flash</string>
+    <string name="presentation_cancel">Cancel</string>
+    <string name="presentation_quick_replies">Pinned replies</string>
+</resources>

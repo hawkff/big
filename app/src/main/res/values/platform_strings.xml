@@ -1,0 +1,24 @@
+<resources>
+    <string name="platform_entry_invalid">Share a single nonblank plain-text message.</string>
+    <string name="platform_shortcut_open">Open App</string>
+    <string name="platform_shortcut_show">Show Message</string>
+    <string name="platform_shortcut_new_chat">New Chat</string>
+    <string name="platform_widget_label">@string/app_name</string>
+    <string name="platform_widget_sample" translatable="false">big</string>
+    <string name="platform_icon_heading">Launcher icon</string>
+    <string name="platform_icon_big">Big</string>
+    <string name="platform_icon_led">LED</string>
+    <string name="platform_icon_hikari">光 · Light</string>
+    <string name="platform_icon_ascii">ASCII</string>
+    <string name="platform_icon_inverse">%1$s (inverse)</string>
+    <string name="platform_icon_unavailable">Launcher icon selection is unavailable.</string>
+    <string name="platform_icon_error">Couldn’t change the launcher icon.</string>
+    <string name="platform_app_version">Version %1$s</string>
+    <!-- Supply only public destinations in a distribution build. -->
+    <string name="platform_public_listing" translatable="false">https://github.com/hawkff/big</string>
+    <string name="platform_public_contact" translatable="false"></string>
+    <string name="platform_share_app">Share app</string>
+    <string name="platform_rate_app">View on GitHub</string>
+    <string name="platform_contact">Contact developer</string>
+    <string name="platform_no_handler">No app is available to open this link.</string>
+</resources>

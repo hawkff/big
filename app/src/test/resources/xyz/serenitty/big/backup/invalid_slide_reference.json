@@ -1,0 +1,11 @@
+{
+  "format": "big-sign",
+  "version": 1,
+  "settings": {},
+  "content": {
+    "current": "",
+    "recents": [],
+    "favorites": [],
+    "decks": [{ "name": "Deck", "slides": [{ "recentId": 42 }] }]
+  }
+}

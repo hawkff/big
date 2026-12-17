@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sign_preview_empty">Your sign appears here</string>
+    <string name="sign_preview_no_fit">Doesn’t fit at a readable size. Tap Show to see the full message.</string>
+    <string name="sign_display_scroll">Scroll to read the full message.</string>
+    <string name="sign_message">Message</string>
+    <string name="sign_placeholder">Type your sign</string>
+    <string name="sign_section_position">Section %1$d of %2$d</string>
+    <string name="sign_previous_section">Previous section</string>
+    <string name="sign_next_section">Next section</string>
+    <string name="sign_clear">Clear message</string>
+    <string name="sign_show">Show</string>
+    <string name="sign_show_full_screen">Show full screen</string>
+    <string name="sign_quick_reply_use">Put in message</string>
+    <string name="sign_quick_reply_show">Show now</string>
+    <string name="sign_edit_action">Edit message</string>
+    <string name="sign_settings">Settings</string>
+    <string name="sign_history">History</string>
+    <string name="sign_recent_loading">Loading recent sign…</string>
+</resources>

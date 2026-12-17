@@ -1,0 +1,27 @@
+# Android Studio and local SDK configuration
+.idea/
+*.iml
+local.properties
+.externalNativeBuild/
+.cxx/
+captures/
+
+# Gradle and Kotlin output
+.gradle/
+.kotlin/
+build/
+*.apk
+*.aab
+
+# Signing and local credentials
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+!.env.example
+
+# Editor and filesystem metadata
+.DS_Store
+._*
+*.swp

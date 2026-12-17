@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">big</string>
+    <string name="load_error">Couldn’t open your saved signs.</string>
+    <string name="save_error">Changes aren’t saved. Retry to keep them.</string>
+    <string name="retry">Retry</string>
+    <string name="loading_sign">Opening sign</string>
+    <string name="action_failed">Couldn’t complete that action. Try again.</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="history_title">History</string>
+</resources>

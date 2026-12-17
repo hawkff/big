@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Inherit the app theme so Force Dark cannot recolor the Compose test window. -->
+        <activity android:name="androidx.activity.ComponentActivity" tools:remove="android:theme" />
+    </application>
+</manifest>

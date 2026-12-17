@@ -1,0 +1,28 @@
+{
+  "format": "big-sign",
+  "version": 2,
+  "settings": {
+    "palette": "AYU",
+    "pureBlack": false,
+    "wallpaperAccent": true,
+    "font": "serif",
+    "ink": -16777216,
+    "paper": -256,
+    "haptics": true,
+    "lettering": "SQUARE_LED",
+    "glass": "FROSTED",
+    "blurDp": 4,
+    "tintPercent": 20,
+    "rimPercent": 50,
+    "refractionPercent": 30,
+    "maxBrightness": false,
+    "attentionFlash": false,
+    "shakeToFlash": true
+  },
+  "content": {
+    "current": "Gate 12 ✈️",
+    "recents": ["Boarding now", "Gate 12 ✈️"],
+    "favorites": ["Thank you"],
+    "decks": [{ "name": "Trip", "slides": ["Hello", "Gate 12 ✈️"] }]
+  }
+}

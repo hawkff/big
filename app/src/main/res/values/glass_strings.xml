@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_old_android">Glass requires Android 14 or later.</string>
+    <string name="glass_software">Glass requires hardware-accelerated rendering.</string>
+    <string name="glass_power_save">Glass is paused while Battery Saver is on.</string>
+    <string name="glass_high_contrast">Glass is paused when increased system contrast is enabled.</string>
+    <string name="glass_theme_contrast">This theme needs opaque panels for readable controls.</string>
+    <string name="glass_gpu_budget">Glass paused because graphics repeatedly missed the frame budget. Turn Glass off and back on to retry.</string>
+    <string name="glass_close_sheet">Close</string>
+</resources>

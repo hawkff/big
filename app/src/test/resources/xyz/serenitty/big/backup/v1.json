@@ -1,0 +1,28 @@
+{
+  "format": "big-sign",
+  "version": 1,
+  "settings": {
+    "palette": "NORD",
+    "pureBlack": true,
+    "wallpaperAccent": false,
+    "font": "sans-serif-medium",
+    "ink": -65536,
+    "paper": -1,
+    "haptics": false,
+    "lettering": "ROUND_LED",
+    "glass": "REFRACTIVE",
+    "blurDp": 40,
+    "tintPercent": 23,
+    "rimPercent": 100,
+    "refractionPercent": 0
+  },
+  "content": {
+    "current": "  雪 🌨️\nخلية é  ",
+    "recents": ["second", "FIRST", " first "],
+    "favorites": ["Saved\nline two", "second"],
+    "decks": [
+      { "name": "Set", "slides": ["One", "Two", "One"] },
+      { "name": "Set", "slides": ["Encore"] }
+    ]
+  }
+}

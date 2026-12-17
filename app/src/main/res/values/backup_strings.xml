@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">Local backup</string>
+    <string name="backup_warning">Saves a readable, unencrypted JSON file. Create a new, empty file in a local folder you trust, such as Downloads.</string>
+    <string name="backup_chats_excluded">Chats are not included in this backup. Export a chat from its menu.</string>
+    <string name="backup_limits">Import and export support up to %1$d MiB and %2$,d total recents, pinned phrases, decks and slides per file.</string>
+    <string name="backup_include_messages">Include messages</string>
+    <string name="backup_include_messages_detail">Adds the current sign, recents, pinned phrases and decks to the export. Otherwise only settings are saved.</string>
+    <string name="backup_filename" translatable="false">big-backup.json</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_import">Import backup</string>
+    <string name="backup_working">Working on backup</string>
+    <string name="backup_exported">Backup exported.</string>
+    <string name="backup_export_failed">Could not create a complete backup. Try again with a new file in Downloads.</string>
+    <string name="backup_destination_unsafe">Could not verify that the selected file is empty and writable. Create a new file in Downloads.</string>
+    <string name="backup_import_failed">Could not read the selected backup. Nothing was changed.</string>
+    <string name="backup_source_unsupported">This provider does not offer a local file that can be read safely. Copy the backup to Downloads and try again.</string>
+    <string name="backup_source_busy">A previous backup is still closing. If it does not finish, restart the app and choose a file in Downloads.</string>
+    <string name="backup_invalid">big can’t read this backup. Nothing was changed.</string>
+    <string name="backup_bytes_limit">This backup exceeds the file size limit. Nothing was changed.</string>
+    <string name="backup_items_limit">This backup exceeds the item limit. Nothing was changed.</string>
+    <string name="backup_picker_unavailable">Could not open the document picker. Nothing was changed.</string>
+    <string name="backup_restore_failed">Could not restore from this preview. Your data may have changed since you opened it. Nothing was restored.</string>
+    <string name="backup_restore_title">Review backup restore</string>
+    <string name="backup_replace_settings">This will replace all your settings. Your launcher icon will stay.</string>
+    <string name="backup_messages_stay">Your messages will stay.</string>
+    <string name="backup_chats_unchanged">Saved chats are not changed.</string>
+    <string name="backup_replace_messages">This will replace all your messages and decks with the following:</string>
+    <string name="backup_current">Current sign: 1 message</string>
+    <string name="backup_current_empty">Current sign: empty</string>
+    <string name="backup_recents">Recents: %1$d</string>
+    <string name="backup_favorites">Pinned: %1$d</string>
+    <string name="backup_decks">Decks: %1$d (slides: %2$d)</string>
+    <string name="backup_cancel">Cancel</string>
+    <string name="backup_confirm_restore">Replace</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <!-- The Mist base, so the window that shows before the first frame matches the default palette. -->
+    <color name="window_background">#F1F3F7</color>
+</resources>

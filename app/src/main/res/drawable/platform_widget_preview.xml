@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="160dp" android:height="80dp" android:drawable="@android:color/black" />
+    <item android:width="72dp" android:height="72dp" android:gravity="center" android:drawable="@drawable/launcher_type" />
+</layer-list>
