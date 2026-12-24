@@ -174,7 +174,7 @@ limits the file, not the length of a sign.
 
 ## Build from source
 
-You need JDK 21 and the Android 36 SDK.
+You need JDK 21 and the Android 37.1 SDK.
 
 ```sh
 ./gradlew assembleDebug
