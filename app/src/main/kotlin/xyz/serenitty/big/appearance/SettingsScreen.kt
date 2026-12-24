@@ -49,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -402,20 +403,20 @@ internal fun LabeledSlider(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { hideFromAccessibility() },
         )
+        val state = remember(max) { SliderState(value.toFloat(), trackRange = 0f..max.toFloat()) }
+        state.value = value.toFloat()
         Slider(
-            value = value.toFloat(),
+            state = state,
             onValueChange = { onValueChange(it.roundToInt().coerceIn(0, max)) },
             onValueChangeFinished = onFinish,
             enabled = enabled,
-            valueRange = 0f..max.toFloat(),
             colors = colors,
             interactionSource = interactions,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
                 contentDescription = label
                 stateDescription = valueLabel
             },
-            thumb = { SliderDefaults.Thumb(interactions, colors = colors, enabled = enabled) },
-            track = { state ->
+            track = {
                 if (gradient == null) {
                     SliderDefaults.Track(state, colors = colors, enabled = enabled)
                 } else {
