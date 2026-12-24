@@ -1,8 +1,7 @@
 package xyz.serenitty.big.sign
 
-import android.app.Activity
-import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -112,10 +111,8 @@ import kotlinx.coroutines.flow.first
 @Composable
 fun SignScreen(
     text: String,
-    recents: List<RecentItem>,
     onEdit: (String) -> Unit,
     onShow: () -> Unit,
-    onSelectRecent: (Long) -> Unit,
     allowSubmit: Boolean = true,
     onFinishEditing: () -> Unit = {},
     selectingRecent: Boolean = false,
@@ -428,10 +425,9 @@ private fun SignInput(
 }
 
 @Composable
-private fun ImmersiveSignBars() {
+internal fun ImmersiveSignBars() {
     val view = LocalView.current
-    val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
-        .filterIsInstance<Activity>().firstOrNull()?.window ?: return
+    val window = LocalActivity.current?.window ?: return
     DisposableEffect(view, window) {
         val controller = WindowCompat.getInsetsController(window, view)
         val behavior = controller.systemBarsBehavior

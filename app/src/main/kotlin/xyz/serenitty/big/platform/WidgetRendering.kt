@@ -19,14 +19,12 @@ private const val WIDGET_TEXT_LIMIT = 512
 // Two orientation frames must fit comfortably in one RemoteViews update, even at high density.
 private const val WIDGET_BITMAP_EDGE = 256
 
-internal fun widgetText(source: String, sample: String): String {
-    val first = source.indexOfFirst { !it.isWhitespace() }
-    if (first < 0) return sample
-    val end = source.indexOfLast { !it.isWhitespace() } + 1
-    if (end - first <= WIDGET_TEXT_LIMIT) return source.substring(first, end)
-    val cutoff = first + WIDGET_TEXT_LIMIT - 1
-    val safeCutoff = if (source[cutoff].isLowSurrogate() && source[cutoff - 1].isHighSurrogate()) cutoff - 1 else cutoff
-    return source.substring(first, safeCutoff).trimEnd() + "…"
+/** The store's trimmed, nonblank [sign] cut to what a widget can show, never inside a surrogate pair. */
+internal fun widgetText(sign: String): String {
+    if (sign.length <= WIDGET_TEXT_LIMIT) return sign
+    val cut = WIDGET_TEXT_LIMIT - 1
+    val end = if (sign[cut].isLowSurrogate() && sign[cut - 1].isHighSurrogate()) cut - 1 else cut
+    return sign.substring(0, end).trimEnd() + "…"
 }
 
 internal fun widgetBitmapScale(widthDp: Int, heightDp: Int, density: Float): Float =

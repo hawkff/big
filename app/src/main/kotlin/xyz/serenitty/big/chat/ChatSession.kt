@@ -165,8 +165,10 @@ internal class ChatSession(
         }) { deletedMessage = removed }
     }
 
-    /** Puts [removed] back where it was; a message sent since may have taken its ID. */
-    /** Only while [removed] is still the one offered: a relock or a newer delete withdraws it. */
+    /**
+     * Puts [removed] back where it was; a message sent since may have taken its ID. Only while [removed] is still the
+     * one offered: a relock or a newer delete withdraws it.
+     */
     fun undoDelete(removed: IndexedValue<ChatMessage>) {
         if (deletedMessage !== removed) return
         deletedMessage = null
@@ -194,7 +196,7 @@ internal class ChatSession(
                 // Saving takes the transcript as it was when it started.
                 val next = transform(unsaved ?: return)
                 if (busy) return
-                if (!next.withinLimits()) failure = Reason.TOO_LARGE else if (next.isValid(saved = false)) {
+                if (accepts(next, saved = false)) {
                     unsaved = next
                     onStored()
                 }
@@ -212,15 +214,18 @@ internal class ChatSession(
         }
     }
 
+    /** Whether [next] may replace the transcript; one past the limits is reported. */
+    private fun accepts(next: ChatTranscript, saved: Boolean): Boolean {
+        if (next.isValid(saved)) return true
+        if (!next.withinLimits()) failure = Reason.TOO_LARGE
+        return false
+    }
+
     private suspend fun editSaved(transform: (ChatTranscript) -> ChatTranscript, onStored: () -> Unit) {
         writes.withLock {
             val chat = open ?: return@withLock
             val next = transform(chat.transcript)
-            if (!next.withinLimits()) {
-                failure = Reason.TOO_LARGE
-                return@withLock
-            }
-            if (!next.isValid(saved = true)) return@withLock
+            if (!accepts(next, saved = true)) return@withLock
             try {
                 vault.save(chat.id, chat.session, next)
             } catch (e: ChatVaultException) {
@@ -308,9 +313,8 @@ internal class ChatSession(
      */
     fun save(title: String, auth: ChatAuthenticator, onSaved: (Long) -> Unit) = prompting {
         val transcript = checkNotNull(unsaved).copy(title = title.trim(), zoom = zoom)
-        if (!transcript.withinLimits()) throw ChatVaultException(Reason.TOO_LARGE)
-        // The save dialog accepts only such titles; anything else would make the vault reject the transcript outright.
-        if (!transcript.isValid(saved = true)) return@prompting
+        // The save dialog accepts only valid titles; anything else would make the vault reject the transcript outright.
+        if (!accepts(transcript, saved = true)) return@prompting
         val options = ChatOptions(blockScreenshots = chosenSecure ?: true, relock = ChatOptions.Relock.IMMEDIATE)
         val chat = opening { vault.create(transcript, options, guarded(auth)).also { onSaved(it.id) } }
         savedId = chat.id

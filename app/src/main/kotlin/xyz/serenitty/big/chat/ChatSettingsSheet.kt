@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,7 +24,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +31,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -52,6 +49,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import xyz.serenitty.big.R
+import xyz.serenitty.big.appearance.SheetHeading
+import xyz.serenitty.big.appearance.SheetNote
+import xyz.serenitty.big.appearance.SheetSeam
+import xyz.serenitty.big.appearance.SheetSwitch
 import xyz.serenitty.big.appearance.typed
 import xyz.serenitty.big.contract.ChatOptions
 import xyz.serenitty.big.contract.ChatSide
@@ -116,10 +117,10 @@ internal fun ChatSettingsSheet(
                 Swatches(transcript.colors[side]) { session.setColor(side, it) }
             }
             SheetSeam()
-            SettingSwitch(stringResource(R.string.chat_alternate), session.turns.autoAlternate, session::setAutoAlternate)
-            SettingSwitch(stringResource(R.string.chat_show_times), session.showTimes) { session.showTimes = it }
-            SettingSwitch(stringResource(R.string.chat_block_screenshots), session.secure, session::setBlockScreenshots)
-            SheetHint(stringResource(R.string.chat_block_screenshots_hint))
+            SheetSwitch(stringResource(R.string.chat_alternate), session.turns.autoAlternate, session::setAutoAlternate)
+            SheetSwitch(stringResource(R.string.chat_show_times), session.showTimes, { session.showTimes = it })
+            SheetSwitch(stringResource(R.string.chat_block_screenshots), session.secure, session::setBlockScreenshots)
+            SheetNote(stringResource(R.string.chat_block_screenshots_hint))
             if (chat == null) return@Column
             SheetSeam()
             SheetHeading(stringResource(R.string.chat_relock))
@@ -138,7 +139,7 @@ internal fun ChatSettingsSheet(
                 }
             }
             SheetSeam()
-            SheetHint(stringResource(R.string.chat_passphrase_hint))
+            SheetNote(stringResource(R.string.chat_passphrase_hint))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onAddPassphrase, Modifier.heightIn(min = 48.dp), enabled = !session.busy) {
                     Text(stringResource(if (chat.hasPassphrase) R.string.chat_passphrase_change else R.string.chat_passphrase_add))
@@ -148,7 +149,7 @@ internal fun ChatSettingsSheet(
                 }
             }
             if (chat.hasPassphrase) {
-                SheetHint(stringResource(R.string.chat_export_hint))
+                SheetNote(stringResource(R.string.chat_export_hint))
                 OutlinedButton(onExport, Modifier.heightIn(min = 48.dp), enabled = !session.busy) { Text(stringResource(R.string.chat_export)) }
             }
             SheetSeam()
@@ -160,36 +161,6 @@ internal fun ChatSettingsSheet(
                 Text(stringResource(R.string.chat_delete))
             }
         }
-    }
-}
-
-@Composable
-private fun SheetHeading(text: String) {
-    Text(
-        text, Modifier.padding(top = 8.dp).semantics { heading() },
-        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall,
-    )
-}
-
-@Composable
-private fun SheetHint(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-}
-
-/** A quiet line between two parts of the sheet. */
-@Composable
-private fun SheetSeam() {
-    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
-}
-
-@Composable
-private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked, null)
     }
 }
 

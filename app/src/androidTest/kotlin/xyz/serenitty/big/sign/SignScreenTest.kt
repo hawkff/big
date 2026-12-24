@@ -68,7 +68,7 @@ class SignScreenTest {
         var shown = 0
         compose.setContent {
             MaterialTheme {
-                SignScreen(text, emptyList(), { text = it }, { shown++ }, {})
+                SignScreen(text, { text = it }, { shown++ })
             }
         }
 
@@ -100,7 +100,7 @@ class SignScreenTest {
     fun controlEnterShowsTheMultilineDraftFromAKeyboard() {
         var shown = 0
         val text = "Platform 4\nNorth exit"
-        compose.setContent { MaterialTheme { SignScreen(text, emptyList(), {}, { shown++ }, {}) } }
+        compose.setContent { MaterialTheme { SignScreen(text, {}, { shown++ }) } }
         compose.onNode(hasSetTextAction()).assertIsFocused().performKeyInput {
             keyDown(Key.CtrlLeft)
             keyDown(Key.Enter)
@@ -117,7 +117,7 @@ class SignScreenTest {
     fun enterInsertsANewlineInsteadOfShowing() {
         var text by mutableStateOf("Platform 4")
         var shown = 0
-        compose.setContent { MaterialTheme { SignScreen(text, emptyList(), { text = it }, { shown++ }, {}) } }
+        compose.setContent { MaterialTheme { SignScreen(text, { text = it }, { shown++ }) } }
         val field = compose.onNode(hasSetTextAction()).assertIsFocused()
         field.performTextInputSelection(TextRange(text.length))
         field.performKeyInput { pressKey(Key.Enter) }
@@ -135,7 +135,7 @@ class SignScreenTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             MaterialTheme {
-                SignScreen(message, emptyList(), {}, { shown++ }, {})
+                SignScreen(message, {}, { shown++ })
             }
         }
 
@@ -157,7 +157,7 @@ class SignScreenTest {
     fun restoringEditorPreservesSelection() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            SignScreen("North entrance", emptyList(), {}, {}, {})
+            SignScreen("North entrance", {}, {})
         }
         val field = compose.onNode(hasSetTextAction())
         field.performTextInputSelection(TextRange(2, 6))
@@ -174,7 +174,7 @@ class SignScreenTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             MaterialTheme {
-                SignScreen(text, emptyList(), { text = it }, { shown = text }, {})
+                SignScreen(text, { text = it }, { shown = text })
             }
         }
 
@@ -206,10 +206,8 @@ class SignScreenTest {
                 key(snapshot.version) {
                     SignScreen(
                         text = snapshot.text,
-                        recents = listOf(recent),
                         onEdit = { snapshot = snapshot.copy(text = it) },
                         onShow = { events.add("show") },
-                        onSelectRecent = {},
                         onFinishEditing = { events.add("finish") },
                         selectingRecent = snapshot.selecting,
                         // The shell's history sheet selects the recent.
@@ -254,7 +252,7 @@ class SignScreenTest {
         var selecting by mutableStateOf(false)
         compose.setContent {
             MaterialTheme {
-                SignScreen("Draft", listOf(recent), {}, {}, {}, selectingRecent = selecting, onOpenHistory = { selecting = true })
+                SignScreen("Draft", {}, {}, selectingRecent = selecting, onOpenHistory = { selecting = true })
             }
         }
 
@@ -270,7 +268,7 @@ class SignScreenTest {
         var exits = 0
         compose.setContent {
             MaterialTheme {
-                SignScreen("Gate 9", emptyList(), {}, {}, {}, initialDisplay = true, onExitDisplay = { exits++ })
+                SignScreen("Gate 9", {}, {}, initialDisplay = true, onExitDisplay = { exits++ })
             }
         }
 
@@ -288,7 +286,7 @@ class SignScreenTest {
     fun disallowSubmitDisablesShowAndPreview() {
         compose.setContent {
             MaterialTheme {
-                SignScreen("Draft", listOf(RecentItem(7L, "South entrance")), {}, {}, {}, allowSubmit = false)
+                SignScreen("Draft", {}, {}, allowSubmit = false)
             }
         }
 
@@ -302,7 +300,7 @@ class SignScreenTest {
         compose.setContent {
             MaterialTheme {
                 SignScreen(
-                    "Draft", listOf(recent), {}, {}, {},
+                    "Draft", {}, {},
                     onFinishEditing = { events.add("finish") },
                     onOpenSettings = { events.add("settings") },
                     onOpenHistory = { events.add("history") },
@@ -321,7 +319,7 @@ class SignScreenTest {
         val text = "出口 — المخرج"
         compose.setContent {
             MaterialTheme {
-                SignScreen(text, emptyList(), {}, {}, {}, initialDisplay = true)
+                SignScreen(text, {}, {}, initialDisplay = true)
             }
         }
         waitForDisplay(text)
@@ -349,7 +347,7 @@ class SignScreenTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             MaterialTheme {
-                SignScreen("Draft", emptyList(), {}, {}, {}, deck = deck, onDeckClosed = { closed++ })
+                SignScreen("Draft", {}, {}, deck = deck, onDeckClosed = { closed++ })
             }
         }
         waitForDisplay(deck.slides[0])
@@ -371,7 +369,7 @@ class SignScreenTest {
         compose.setContent {
             MaterialTheme {
                 SignScreen(
-                    "Unrecorded draft", emptyList(), {}, {}, {},
+                    "Unrecorded draft", {}, {},
                     onFinishEditing = { events += "finish" },
                     quickReplies = listOf(reply),
                     onQuickReply = { id, show -> events += "reply:$id:$show" },
@@ -396,7 +394,7 @@ class SignScreenTest {
         compose.setContent {
             MaterialTheme {
                 SignScreen(
-                    "Draft", emptyList(), {}, {}, {}, allowSubmit = false,
+                    "Draft", {}, {}, allowSubmit = false,
                     quickReplies = listOf(reply), onQuickReply = { _, _ -> replies++ },
                 )
             }
@@ -415,7 +413,7 @@ class SignScreenTest {
         compose.setContent {
             MaterialTheme {
                 // The parent publishes each edit one frame late.
-                SignScreen(text, emptyList(), { echo = it }, {}, {})
+                SignScreen(text, { echo = it }, {})
                 LaunchedEffect(echo) {
                     val next = echo ?: return@LaunchedEffect
                     withFrameNanos { }
@@ -440,7 +438,7 @@ class SignScreenTest {
     fun pasteAndMoreTypingBeforeTheNextFrameReplaceTheSameSection() {
         var text by mutableStateOf("")
         compose.runOnUiThread { compose.activity.window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) }
-        compose.setContent { MaterialTheme { SignScreen(text, emptyList(), { text = it }, {}, {}) } }
+        compose.setContent { MaterialTheme { SignScreen(text, { text = it }, {}) } }
         val field = compose.onNode(hasSetTextAction()).assertIsFocused()
         val paste = "a".repeat(SIGN_DRAFT_SECTION_LENGTH) + "Gate"
         compose.runOnIdle {
@@ -458,7 +456,7 @@ class SignScreenTest {
         var text by mutableStateOf(base)
         // This test is the only input method: a live keyboard finishes compositions it did not start.
         compose.runOnUiThread { compose.activity.window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) }
-        compose.setContent { MaterialTheme { SignScreen(text, emptyList(), { text = it }, {}, {}) } }
+        compose.setContent { MaterialTheme { SignScreen(text, { text = it }, {}) } }
         val field = compose.onNode(hasSetTextAction()).assertIsFocused()
         val connection = compose.runOnIdle {
             checkNotNull(compose.activity.window.decorView.findFocus().onCreateInputConnection(EditorInfo()))
@@ -483,7 +481,7 @@ class SignScreenTest {
                 // Insets are not relative to this box, so a shown keyboard must not shrink it further.
                 Box(Modifier.fillMaxWidth().height(220.dp).consumeWindowInsets(WindowInsets.safeDrawing)) {
                     SignScreen(
-                        "Gate B", emptyList(), {}, {}, {},
+                        "Gate B", {}, {},
                         // Ink and paper may be equal; the Show chip must still stand out.
                         settings = SignPreferences(ink = android.graphics.Color.BLACK, paper = android.graphics.Color.BLACK),
                         quickReplies = listOf(reply),
@@ -504,7 +502,7 @@ class SignScreenTest {
             MaterialTheme {
                 chipColor = MaterialTheme.colorScheme.primary
                 Box(Modifier.fillMaxWidth().height(160.dp).consumeWindowInsets(WindowInsets.safeDrawing)) {
-                    SignScreen("Gate B", emptyList(), {}, {}, {})
+                    SignScreen("Gate B", {}, {})
                 }
             }
         }
@@ -524,7 +522,7 @@ class SignScreenTest {
     fun blackPaperOnABlackBackgroundStillShowsThePreviewEdge() {
         compose.setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = Color.Black, surface = Color.Black)) {
-                SignScreen("Gate B", emptyList(), {}, {}, {}, settings = SignPreferences(paper = android.graphics.Color.BLACK))
+                SignScreen("Gate B", {}, {}, settings = SignPreferences(paper = android.graphics.Color.BLACK))
             }
         }
 
@@ -537,7 +535,7 @@ class SignScreenTest {
         val slate = Color(0xFF13151A)
         compose.setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = slate, surface = slate)) {
-                SignScreen("Gate B", emptyList(), {}, {}, {}, settings = SignPreferences(paper = android.graphics.Color.BLACK))
+                SignScreen("Gate B", {}, {}, settings = SignPreferences(paper = android.graphics.Color.BLACK))
             }
         }
 
@@ -548,7 +546,7 @@ class SignScreenTest {
     @Test
     fun largePasteKeepsTheFieldBoundedAndTheWholeDraft() {
         var text by mutableStateOf("")
-        compose.setContent { MaterialTheme { SignScreen(text, emptyList(), { text = it }, {}, {}) } }
+        compose.setContent { MaterialTheme { SignScreen(text, { text = it }, {}) } }
         val paste = "North gate\n" + "🚉e\u0301".repeat(200_000)
         val field = compose.onNode(hasSetTextAction())
         field.performTextInput(paste)

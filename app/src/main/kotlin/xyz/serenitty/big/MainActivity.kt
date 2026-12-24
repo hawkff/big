@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
-import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -56,6 +55,7 @@ import xyz.serenitty.big.library.HistorySheet
 import xyz.serenitty.big.library.LibraryEditorState
 import xyz.serenitty.big.library.LibraryScreen
 import xyz.serenitty.big.platform.*
+import xyz.serenitty.big.presentation.systemAllowsMotion
 import xyz.serenitty.big.security.deliverChatConfirmation
 import xyz.serenitty.big.shell.*
 import xyz.serenitty.big.sign.SignScreen
@@ -81,7 +81,7 @@ class MainActivity : FragmentActivity() {
             if (route == SIGN_ROUTE) sign.finishEditing()
             // Commit the pending draft now rather than at its batch deadline, even if this activity is destroyed.
             val sign = sign
-            (application as SignApplication).scope.launch {
+            app.scope.launch {
                 try { sign.flushDraft() }
                 catch (e: CancellationException) { throw e }
                 catch (e: Exception) { Log.w("SignDraft", "Could not save the draft", e) }
@@ -176,7 +176,6 @@ class MainActivity : FragmentActivity() {
                     importFrom = importFrom,
                 )
             }
-            fun systemAllowsMotion() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
             var motion by remember { mutableStateOf(systemAllowsMotion()) }
             LifecycleResumeEffect(Unit) {
                 motion = systemAllowsMotion()
@@ -249,10 +248,10 @@ class MainActivity : FragmentActivity() {
                                     }) {
                                         key(nav.generation) {
                                             SignScreen(
-                                                text = state.text, recents = state.recents,
+                                                text = state.text,
                                                 onEdit = { nav.supersedePendingInput(); sign.edit(it) },
                                                 onShow = { nav.supersedePendingInput(); sign.show() },
-                                                onSelectRecent = { nav.supersedePendingInput(); sign.selectRecent(it) }, allowSubmit = !state.error,
+                                                allowSubmit = !state.error,
                                                 onFinishEditing = sign::finishEditing, selectingRecent = state.selectingRecent,
                                                 settings = prefs,
                                                 onOpenSettings = { entry.ifCurrent { nav.supersedeFavorite(); routes.navigate(SETTINGS_ROUTE) } },

@@ -18,17 +18,19 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
+import xyz.serenitty.big.backup.BackupCodec
+import xyz.serenitty.big.backup.BackupLimitExceeded
 import xyz.serenitty.big.contract.BACKUP_FORMAT
+import xyz.serenitty.big.contract.BACKUP_MAX_BYTES
+import xyz.serenitty.big.contract.BACKUP_MAX_ITEMS
 import xyz.serenitty.big.contract.BACKUP_VERSION
 import xyz.serenitty.big.contract.BackupContent
 import xyz.serenitty.big.contract.DeckInfo
-import xyz.serenitty.big.contract.Palette
 import xyz.serenitty.big.contract.SignBackup
 import xyz.serenitty.big.contract.SignDeck
 import xyz.serenitty.big.contract.SignPreferences
 import xyz.serenitty.big.contract.WidgetSign
+import xyz.serenitty.big.contract.backupJson
 import java.io.Writer
 import java.nio.ByteBuffer
 import java.security.MessageDigest
@@ -44,11 +46,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonObject
 
 internal const val SIGN_CHUNK_CHARS = 16 * 1024
 internal const val RECENT_PREVIEW_CHARS = 256
@@ -264,7 +261,7 @@ internal abstract class SignDao : SignStore {
     """)
     protected abstract suspend fun backupItemCount(): Long
 
-    // Each UTF-16 code unit needs at least one byte in JSON. The exact encoding is checked afterwards.
+    // Each UTF-16 code unit needs at least one byte in JSON. Encoding the file checks its exact size.
     @Query("""
         SELECT ((SELECT COALESCE(SUM(length(body)), 0) FROM current_chunks) +
             (SELECT COALESCE(SUM(length(body)), 0) FROM recent_chunks) +
@@ -428,20 +425,20 @@ internal abstract class SignDao : SignStore {
     override suspend fun exportBackup(includeContent: Boolean): SignBackup {
         val settings = readSettings().preferences()
         val content = if (includeContent) {
-            checkBackupItemCount(backupItemCount())
-            checkBackupByteCount(minimumBackupBytes())
+            if (backupItemCount() > BACKUP_MAX_ITEMS) throw BackupLimitExceeded(isByteLimit = false)
+            if (minimumBackupBytes() > BACKUP_MAX_BYTES) throw BackupLimitExceeded(isByteLimit = true)
             BackupContent(
                 currentText(), readRecentIds().map { recentText(it) },
                 readFavoriteIds().map { favoriteText(it) }, readDecks().map { readDeckContent(it) },
             )
         } else null
-        return SignBackup(BACKUP_FORMAT, BACKUP_VERSION, settings, content).also { it.checkEncodedSize() }
+        return SignBackup(BACKUP_FORMAT, BACKUP_VERSION, settings, content)
     }
 
     @Transaction
     override suspend fun restoreBackup(backup: SignBackup, expectedRevision: Long): SignLibrary {
         check((readRevision() ?: 0) == expectedRevision) { "The sign changed. Review the backup again before restoring." }
-        backup.validate()
+        BackupCodec.validate(backup)
         backup.content?.let { content ->
             replaceCurrent(content.current)
             clearRecents()
@@ -539,21 +536,10 @@ internal abstract class SignDao : SignStore {
     )
 }
 
-private fun StoredSettings?.preferences(): SignPreferences = this?.let { decodeStoredPreferences(it.json) } ?: SignPreferences()
-
-private val storedPreferences = Json { encodeDefaults = true }
+private fun StoredSettings?.preferences(): SignPreferences = this?.let { backupJson.decodeFromString<SignPreferences>(it.json) } ?: SignPreferences()
 
 /** Writes every field, so a later change of a default cannot change a choice that is already stored. */
-internal fun encodeStoredPreferences(settings: SignPreferences): String = storedPreferences.encodeToString(settings)
-
-/**
- * Reads preferences as they were stored. Records from before every field was written left out the defaults of their
- * time, so a missing palette or wallpaper switch means what those versions started with: Material You with accents.
- */
-internal fun decodeStoredPreferences(json: String): SignPreferences {
-    val earlyDefaults = mapOf("palette" to JsonPrimitive(Palette.MATERIAL.name), "wallpaperAccent" to JsonPrimitive(true))
-    return Json.decodeFromJsonElement(JsonObject(earlyDefaults + Json.parseToJsonElement(json).jsonObject))
-}
+internal fun encodeStoredPreferences(settings: SignPreferences): String = backupJson.encodeToString(settings)
 
 private inline fun String.forChunks(write: (Int, ByteArray) -> Unit) {
     var start = 0
@@ -593,38 +579,11 @@ internal abstract class SignDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 }
 
-internal val SIGN_MIGRATION_1_2 = object : Migration(1, 2) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("CREATE TABLE IF NOT EXISTS `sign_settings` (`id` INTEGER NOT NULL, `json` TEXT NOT NULL, `revision` INTEGER NOT NULL, `widgetRevision` INTEGER NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `sign_favorites` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `preview` TEXT NOT NULL, `digest` BLOB NOT NULL)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_sign_favorites_digest` ON `sign_favorites` (`digest`)")
-        db.execSQL("""
-            CREATE TABLE IF NOT EXISTS `favorite_chunks` (`favoriteId` INTEGER NOT NULL, `part` INTEGER NOT NULL, `body` BLOB NOT NULL,
-                PRIMARY KEY(`favoriteId`, `part`), FOREIGN KEY(`favoriteId`) REFERENCES `sign_favorites`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)
-        """.trimIndent())
-        db.execSQL("CREATE TABLE IF NOT EXISTS `sign_decks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `count` INTEGER NOT NULL)")
-        db.execSQL("""
-            CREATE TABLE IF NOT EXISTS `deck_chunks` (`deckId` INTEGER NOT NULL, `slide` INTEGER NOT NULL, `part` INTEGER NOT NULL, `body` BLOB NOT NULL,
-                PRIMARY KEY(`deckId`, `slide`, `part`), FOREIGN KEY(`deckId`) REFERENCES `sign_decks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)
-        """.trimIndent())
-    }
-}
-
-internal val SIGN_MIGRATION_2_3 = object : Migration(2, 3) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("CREATE TABLE IF NOT EXISTS `chat_records` (`id` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `keyWrapBytes` INTEGER NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("""
-            CREATE TABLE IF NOT EXISTS `chat_chunks` (`chatId` INTEGER NOT NULL, `part` INTEGER NOT NULL, `body` BLOB NOT NULL,
-                PRIMARY KEY(`chatId`, `part`), FOREIGN KEY(`chatId`) REFERENCES `chat_records`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)
-        """.trimIndent())
-    }
-}
-
-/** The encrypted database file [name]; the key unwrap and any plaintext migration wait for its first query. */
+/** The encrypted database file [name]; the key unwrap waits for its first query. */
 internal fun buildSignDatabase(context: Context, name: String): SignDatabase =
     Room.databaseBuilder(context.applicationContext, SignDatabase::class.java, name)
         .openHelperFactory(EncryptedOpenHelperFactory(context.applicationContext))
-        .addMigrations(SIGN_MIGRATION_1_2, SIGN_MIGRATION_2_3).build()
+        .build()
 
 @Volatile private var openedDatabase: SignDatabase? = null
 

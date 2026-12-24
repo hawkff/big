@@ -40,7 +40,12 @@ data class SignPreferences(
 }
 
 @Serializable
-data class SignDeck(val name: String, val slides: List<String>)
+data class SignDeck(val name: String, val slides: List<String>) {
+    fun validate() {
+        require(name.isNotBlank() && name.length <= MAX_DECK_NAME_LENGTH) { "Enter a deck name of 1–$MAX_DECK_NAME_LENGTH characters." }
+        require(slides.isNotEmpty() && slides.none(String::isBlank)) { "Add at least one nonblank slide." }
+    }
+}
 @Serializable
 data class BackupContent(val current: String, val recents: List<String>, val favorites: List<String>, val decks: List<SignDeck>)
 @Serializable

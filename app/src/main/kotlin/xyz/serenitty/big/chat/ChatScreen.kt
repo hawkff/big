@@ -1,27 +1,26 @@
 package xyz.serenitty.big.chat
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
-import android.content.ContextWrapper
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
-import android.provider.Settings
 import android.view.Surface
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +30,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.waterfall
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -78,6 +79,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
@@ -94,9 +96,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import xyz.serenitty.big.R
 import xyz.serenitty.big.appearance.EmptyState
@@ -112,6 +111,8 @@ import xyz.serenitty.big.contract.ChatWindow
 import xyz.serenitty.big.contract.SignPreferences
 import xyz.serenitty.big.contract.isWellFormedUtf16
 import xyz.serenitty.big.presentation.SignPresentation
+import xyz.serenitty.big.presentation.systemAllowsMotion
+import xyz.serenitty.big.sign.ImmersiveSignBars
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -158,6 +159,9 @@ fun ChatRoute(
     val exportName = stringResource(R.string.chat_export_file)
     PassphraseDialog(session)
 
+    // Kept while a message is shown full screen, so closing it returns to the same place.
+    val list = rememberLazyListState()
+    val farList = rememberLazyListState()
     val signText = session.signMessageId?.let { shown -> transcript?.messages?.find { it.id == shown }?.text }
     if (signText != null) {
         ChatSign(signText, settings, onChangePreferences) { session.signMessageId = null }
@@ -204,7 +208,8 @@ fun ChatRoute(
             passphraseFor = null
         }
     }
-    val motion = rememberMotion()
+    val context = LocalContext.current
+    val motion = remember(context) { context.systemAllowsMotion() }
     val rotation = displayRotation()
 
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -238,7 +243,7 @@ fun ChatRoute(
             when {
                 session.importing -> ImportingChat(session) { session.importChat(auth()) }
                 transcript == null -> LockedChat(session, onUnlock = { session.unlock(auth()) }, onDelete = { deleting = true })
-                session.turns.faceSelected != null -> FaceToFace(session, transcript, rotation, motion, bubbleActions(session, onPin))
+                session.turns.faceSelected != null -> FaceToFace(session, transcript, rotation, motion, bubbleActions(session, onPin), list, farList)
                 else -> {
                     val actions = bubbleActions(session, onPin)
                     val composerFocus = remember { FocusRequester() }
@@ -257,7 +262,7 @@ fun ChatRoute(
                         }
                     } else ChatMessages(
                         transcript, session.turns.viewer, session.zoom, session.showTimes, motion, actions,
-                        session::zoomBy, session::commitZoom, Modifier.weight(1f).fillMaxWidth(),
+                        session::zoomBy, session::commitZoom, list, Modifier.weight(1f).fillMaxWidth(),
                     )
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = Gutter),
@@ -361,22 +366,28 @@ private fun reasonMessage(reason: Reason): Int? = when (reason) {
     Reason.IO -> R.string.chat_error_io
 }
 
+/** Stands in for the transcript: what the chat is waiting for, why the last try failed, and what to do about it. */
 @Composable
-private fun LockedChat(session: ChatSession, onUnlock: () -> Unit, onDelete: () -> Unit) {
-    val failure = session.failure
+private fun ChatGate(icon: ImageVector, @StringRes title: Int, @StringRes failure: Int?, action: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        IconDisc(Icons.Rounded.Lock, large = true)
-        Text(stringResource(R.string.chat_locked), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        failure?.let(::reasonMessage)?.let {
-            Text(
-                stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center,
-            )
-        }
+        IconDisc(icon, large = true)
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        if (failure != null) Text(
+            stringResource(failure), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center,
+        )
+        action()
+    }
+}
+
+@Composable
+private fun LockedChat(session: ChatSession, onUnlock: () -> Unit, onDelete: () -> Unit) {
+    val failure = session.failure
+    ChatGate(Icons.Rounded.Lock, R.string.chat_locked, failure?.let(::reasonMessage)) {
         when (failure) {
             // Gone for good on this device: offer only Delete, never a silent reset.
             Reason.KEY_INVALIDATED, Reason.CORRUPT -> OutlinedButton(onDelete, Modifier.heightIn(min = 48.dp), enabled = !session.busy) {
@@ -400,19 +411,7 @@ private fun importMessage(reason: Reason): Int? = when (reason) {
 @Composable
 private fun ImportingChat(session: ChatSession, onRetry: () -> Unit) {
     val failure = session.failure
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        Alignment.CenterHorizontally,
-    ) {
-        IconDisc(Icons.Rounded.FileOpen, large = true)
-        Text(stringResource(R.string.chat_importing), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        failure?.let(::importMessage)?.let {
-            Text(
-                stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center,
-            )
-        }
+    ChatGate(Icons.Rounded.FileOpen, R.string.chat_importing, failure?.let(::importMessage)) {
         // The same file stays damaged or too large; the user picks another from the library.
         if (failure != null && !session.busy && failure != Reason.CORRUPT && failure != Reason.TOO_LARGE) {
             Button(onRetry, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.chat_try_again)) }
@@ -421,7 +420,15 @@ private fun ImportingChat(session: ChatSession, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun FaceToFace(session: ChatSession, transcript: ChatTranscript, rotation: Int, motion: Boolean, actions: BubbleActions) {
+private fun FaceToFace(
+    session: ChatSession,
+    transcript: ChatTranscript,
+    rotation: Int,
+    motion: Boolean,
+    actions: BubbleActions,
+    list: LazyListState,
+    farList: LazyListState,
+) {
     val selected = checkNotNull(session.turns.faceSelected)
     val bottom = session.bottomFaceSide(rotation)
     val focus = remember { FocusRequester() }
@@ -440,7 +447,7 @@ private fun FaceToFace(session: ChatSession, transcript: ChatTranscript, rotatio
     }
     Column(Modifier.fillMaxSize()) {
         FacePane(
-            transcript, bottom.other, bottom = false, selected = selected == bottom.other, session, motion, actions, focus,
+            transcript, bottom.other, bottom = false, selected = selected == bottom.other, session, motion, actions, focus, farList,
             onSelectFar = {
                 focusManager.clearFocus()
                 turning = true
@@ -450,7 +457,7 @@ private fun FaceToFace(session: ChatSession, transcript: ChatTranscript, rotatio
         )
         HorizontalDivider()
         FacePane(
-            transcript, bottom, bottom = true, selected = selected == bottom, session, motion, actions, focus, onSelectFar = {},
+            transcript, bottom, bottom = true, selected = selected == bottom, session, motion, actions, focus, list, onSelectFar = {},
             modifier = Modifier.weight(1f),
         )
     }
@@ -462,30 +469,12 @@ private fun ChatSign(text: String, settings: SignPreferences, onChange: (SignPre
     BackHandler(onBack = onExit)
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { focusManager.clearFocus(force = true) }
-    HiddenSystemBars()
+    ImmersiveSignBars()
     Box(Modifier.fillMaxSize().background(Color(settings.paper))) {
         SignPresentation(
             text, settings, deck = null, onExit = onExit, onChange = onChange,
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.waterfall)),
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.waterfall).union(WindowInsets.captionBar)),
         )
-    }
-}
-
-@Composable
-private fun HiddenSystemBars() {
-    val view = LocalView.current
-    val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
-        .filterIsInstance<Activity>().firstOrNull()?.window ?: return
-    DisposableEffect(view, window) {
-        val controller = WindowCompat.getInsetsController(window, view)
-        val behavior = controller.systemBarsBehavior
-        val bars = WindowInsetsCompat.Type.systemBars()
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(bars)
-        onDispose {
-            controller.show(bars)
-            controller.systemBarsBehavior = behavior
-        }
     }
 }
 
@@ -567,13 +556,6 @@ private fun PassphraseField(value: String, label: Int, onChange: (String) -> Uni
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
     )
-}
-
-/** False under reduced motion (animator duration scale 0), read when the chat opens. */
-@Composable
-private fun rememberMotion(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    return remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
 }
 
 /** The display's Surface rotation, updated when it turns; a half turn changes no configuration, so listen directly. */

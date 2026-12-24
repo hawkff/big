@@ -286,8 +286,9 @@ internal class EncryptedChatVault(
     }
 
     private fun checkSavable(transcript: ChatTranscript) {
-        if (!transcript.withinLimits()) throw ChatVaultException(Reason.TOO_LARGE)
-        require(transcript.isValid(saved = true))
+        if (transcript.isValid(saved = true)) return
+        require(!transcript.withinLimits())
+        throw ChatVaultException(Reason.TOO_LARGE)
     }
 
     private fun checkDeviceSecure() {

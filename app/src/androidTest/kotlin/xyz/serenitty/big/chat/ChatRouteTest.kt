@@ -11,12 +11,15 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
@@ -100,9 +104,9 @@ class ChatRouteTest {
         }
     }
 
-    private fun savedChat(passphrase: String? = null): Long = runBlocking {
+    private fun savedChat(passphrase: String? = null, messages: List<ChatMessage> = emptyList()): Long = runBlocking {
         val chat = fake.create(
-            ChatTranscript("Gate 4", emptyMap(), emptyMap(), emptyList(), 1f),
+            ChatTranscript("Gate 4", emptyMap(), emptyMap(), messages, 1f),
             ChatOptions(blockScreenshots = true, relock = ChatOptions.Relock.IMMEDIATE), device,
         )
         passphrase?.let { fake.setPassphrase(chat.id, chat.session, it.toCharArray(), device) }
@@ -346,6 +350,30 @@ class ChatRouteTest {
         a.assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(0, 6)))
         turnTo(ChatSide.B)
         b.assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(1)))
+    }
+
+    @Test fun closingAFullScreenMessageReturnsToItsPlaceInTheChat() {
+        val id = savedChat(messages = List(60) { ChatMessage(it + 1L, ChatSide.A, "Message $it", 1) })
+        show(id)
+        node(R.string.chat_unlock).performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Message 0"))
+        bubble("Message 0").performClick()
+        compose.onNode(composer).assertDoesNotExist()
+        compose.onNode(SemanticsMatcher("closes the sign") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label(R.string.sign_edit_action) })
+            .performClick()
+        compose.onNode(composer).assertExists()
+        bubble("Message 0").assertIsDisplayed()
+    }
+
+    @Test fun reopeningFaceToFaceShowsTheNewestMessageInBothPanes() {
+        val id = savedChat(messages = List(30) { ChatMessage(it + 1L, ChatSide.A, "Message $it", 1) })
+        show(id)
+        node(R.string.chat_unlock).performClick()
+        repeat(2) { icon(R.string.chat_face_to_face).performClick() }
+        repeat(3) { send("Long $it" + "\nline".repeat(12)) }
+        send("Newest")
+        icon(R.string.chat_face_to_face).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Newest")).fetchSemanticsNodes().size == 2 }
     }
 
     @Test fun anAddPassphraseDialogClosesWhenItsChatRelocks() {

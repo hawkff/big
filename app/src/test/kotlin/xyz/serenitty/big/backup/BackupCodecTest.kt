@@ -12,8 +12,6 @@ import xyz.serenitty.big.contract.Palette
 import xyz.serenitty.big.contract.SignBackup
 import xyz.serenitty.big.contract.SignDeck
 import xyz.serenitty.big.contract.SignPreferences
-import xyz.serenitty.big.state.checkEncodedSize
-import xyz.serenitty.big.state.validate
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -216,16 +214,15 @@ class BackupCodecTest {
         val file = (prefix + "x".repeat(BACKUP_MAX_BYTES - prefix.length - suffix.length) + suffix).encodeToByteArray()
         assertEquals(BACKUP_MAX_BYTES, file.size)
         // Re-encoding would add every default setting; restore must judge the file that was read.
-        BackupCodec.decode(file.inputStream()).validate()
+        BackupCodec.validate(BackupCodec.decode(file.inputStream()))
     }
 
     @Test fun exportSizeCountsTheWrittenFileWithoutTheFlashNoticeAcknowledgment() {
         val base = settingsOnly.copy(settings = SignPreferences(flashNoticeSeen = true), content = empty)
         val atLimit = base.copy(content = empty.copy(current = "x".repeat(BACKUP_MAX_BYTES - BackupCodec.encode(base).size)))
         assertEquals(BACKUP_MAX_BYTES, BackupCodec.encode(atLimit).size)
-        atLimit.checkEncodedSize()
         val overLimit = atLimit.copy(content = empty.copy(current = atLimit.content!!.current + "x"))
-        assertThrows(IllegalArgumentException::class.java) { overLimit.checkEncodedSize() }
+        assertThrows(BackupLimitExceeded::class.java) { BackupCodec.encode(overLimit) }
     }
 
     @Test fun rejectsInvalidUtf8UnpairedSurrogatesAndCompressedInput() {

@@ -3,7 +3,6 @@
     <string name="platform_shortcut_open">Open App</string>
     <string name="platform_shortcut_show">Show Message</string>
     <string name="platform_shortcut_new_chat">New Chat</string>
-    <string name="platform_widget_label">@string/app_name</string>
     <string name="platform_widget_sample" translatable="false">big</string>
     <string name="platform_icon_heading">Launcher icon</string>
     <string name="platform_icon_big">Big</string>

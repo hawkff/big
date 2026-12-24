@@ -185,7 +185,7 @@ class LibraryScreenTest {
         rowMenu(R.string.library_delete)
         compose.onNodeWithContentDescription(label(R.string.library_options)).performClick()
         compose.onNodeWithText(label(R.string.library_share_all)).assertIsNotEnabled()
-        clickDialog(R.string.library_select)
+        clickMenu(R.string.library_select)
         compose.onNodeWithContentDescription(label(R.string.library_done)).performClick()
 
         tab(R.string.library_pinned)
@@ -224,7 +224,7 @@ class LibraryScreenTest {
         searchFor("needle", store)
         rowMenu(R.string.library_delete)
         options(R.string.library_clear)
-        clickDialog(R.string.library_clear_confirm)
+        clickButton(R.string.library_clear_confirm)
         compose.waitUntil(5_000) { "cleared" in store.events }
         compose.onNodeWithText(label(R.string.library_undo)).assertDoesNotExist()
         compose.runOnIdle { visible.value = false }
@@ -310,14 +310,14 @@ class LibraryScreenTest {
         rowMenu(R.string.library_unpin)
         tab(R.string.library_recents)
         options(R.string.library_clear)
-        clickDialog(R.string.library_cancel)
+        clickButton(R.string.library_cancel)
         compose.runOnIdle {
             val body = store.bodies.getValue(2L)
             // Unpin waits for its Undo to expire or the screen to leave.
             assertEquals(listOf("pin:$body", "edit:$body", "show-favorite:${store.favorite}"), store.events)
         }
         options(R.string.library_clear)
-        clickDialog(R.string.library_clear_confirm)
+        clickButton(R.string.library_clear_confirm)
         compose.runOnIdle { assertEquals(listOf("clear", "cleared"), store.events.takeLast(2)) }
     }
 
@@ -351,7 +351,7 @@ class LibraryScreenTest {
         click(hasText("Same preview"))
         click(hasContentDescription(label(R.string.library_move_up_number, 2)))
         click(R.string.library_cancel)
-        clickDialog(R.string.library_keep_editing)
+        clickButton(R.string.library_keep_editing)
         click(R.string.library_save_deck)
         click(hasContentDescription(label(R.string.library_play)))
         compose.runOnIdle {
@@ -468,15 +468,19 @@ class LibraryScreenTest {
     private fun deckMenu(id: Int) = menu(hasContentDescription(label(R.string.library_deck_actions)), id)
     private fun options(id: Int) {
         compose.onNodeWithContentDescription(label(R.string.library_options)).assertIsEnabled().performClick()
-        clickDialog(id)
+        clickMenu(id)
     }
     private fun menu(button: SemanticsMatcher, id: Int) {
         click(button)
-        clickDialog(id)
+        clickMenu(id)
     }
 
-    private fun clickDialog(id: Int) {
+    private fun clickMenu(id: Int) {
         compose.onNodeWithText(label(id)).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+    }
+    /** Dialog buttons stay in view without scrolling, however long the text above them is. */
+    private fun clickButton(id: Int) {
+        compose.onNodeWithText(label(id)).assertIsDisplayed().assertIsEnabled().performClick()
     }
     private fun label(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 

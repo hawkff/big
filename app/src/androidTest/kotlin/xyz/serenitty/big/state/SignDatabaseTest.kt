@@ -2,10 +2,10 @@ package xyz.serenitty.big.state
 
 import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
-import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import xyz.serenitty.big.backup.BackupCodec
+import xyz.serenitty.big.backup.BackupLimitExceeded
 import xyz.serenitty.big.contract.BACKUP_FORMAT
 import xyz.serenitty.big.contract.BACKUP_MAX_BYTES
 import xyz.serenitty.big.contract.BACKUP_MAX_ITEMS
@@ -20,7 +20,6 @@ import java.io.BufferedWriter
 import java.io.IOException
 import java.io.StringWriter
 import java.io.Writer
-import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
@@ -165,7 +164,7 @@ class SignDatabaseTest {
         store.saveDraft("y".repeat(length))
         assertEquals(BACKUP_MAX_BYTES, BackupCodec.encode(store.exportBackup(true)).size)
         store.saveDraft("y".repeat(length + 1))
-        assertTrue(runCatching { store.exportBackup(true) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { BackupCodec.encode(store.exportBackup(true)) }.exceptionOrNull() is BackupLimitExceeded)
     }
 
     @Test
@@ -176,42 +175,6 @@ class SignDatabaseTest {
         val restored = SignPreferences(shakeToFlash = true, maxBrightness = false, flashNoticeSeen = true)
         assertEquals(restored, store.load().library.settings)
         assertEquals(restored, store.exportBackup(false).settings)
-    }
-
-    @Test
-    fun migratesVersionOneWithoutChangingLargeBodiesIdsOrOrder() = runBlocking {
-        val body = largeBody()
-        database.close()
-        withContext(Dispatchers.IO) {
-            context.getDatabasePath(name).parentFile?.mkdirs()
-            SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { v1 ->
-                v1.execSQL("CREATE TABLE current_chunks (part INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY(part))")
-                v1.execSQL("CREATE TABLE sign_recents (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, preview TEXT NOT NULL, digest BLOB NOT NULL, recency INTEGER NOT NULL)")
-                v1.execSQL("CREATE INDEX index_sign_recents_digest ON sign_recents (digest)")
-                v1.execSQL("CREATE INDEX index_sign_recents_recency ON sign_recents (recency)")
-                v1.execSQL("CREATE TABLE recent_chunks (recentId INTEGER NOT NULL, part INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY(recentId, part), FOREIGN KEY(recentId) REFERENCES sign_recents(id) ON DELETE CASCADE)")
-                v1.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
-                v1.execSQL("INSERT INTO room_master_table VALUES (42, '8fdd7240258cd2e3f3aaba5a5a5201f8')")
-                val parts = body.chunked(SIGN_CHUNK_CHARS).map(::rawUtf16)
-                val hash = MessageDigest.getInstance("SHA-256").apply { parts.forEach { update(it) } }.digest()
-                v1.execSQL("INSERT INTO sign_recents VALUES (8, ?, ?, 20)", arrayOf(body.take(RECENT_PREVIEW_CHARS), hash))
-                v1.execSQL("INSERT INTO sign_recents VALUES (11, ?, ?, 10)", arrayOf("old", MessageDigest.getInstance("SHA-256").digest(rawUtf16("old"))))
-                v1.execSQL("INSERT INTO recent_chunks VALUES (11, 0, ?)", arrayOf(rawUtf16("old")))
-                for ((i, bytes) in parts.withIndex()) {
-                    v1.execSQL("INSERT INTO current_chunks VALUES (?, ?)", arrayOf(i, bytes))
-                    v1.execSQL("INSERT INTO recent_chunks VALUES (8, ?, ?)", arrayOf(i, bytes))
-                }
-                v1.version = 1
-            }
-        }
-
-        database = open()
-        val store = database.signDao()
-        val expected = listOf(RecentItem(8, body.take(RECENT_PREVIEW_CHARS)), RecentItem(11, "old"))
-        assertEquals(SignSnapshot(body, SignLibrary(expected)), store.load())
-        assertEquals(body, store.recentText(8))
-        assertEquals(expected, store.recordRecent(body).value)
-        assertEquals(1L, store.load().library.revision)
     }
 
     @Test
@@ -362,13 +325,14 @@ class SignDatabaseTest {
     fun exportsSettingsWhenContentExceedsAggregateItemsOrEncodedBytes() = runBlocking {
         val store = database.signDao()
         val deck = store.saveDeck(null, SignDeck("Many slides", List(BACKUP_MAX_ITEMS) { "slide" })).value.single()
-        assertTrue(runCatching { store.exportBackup(true) }.exceptionOrNull() is IllegalArgumentException)
+        val tooMany = runCatching { store.exportBackup(true) }.exceptionOrNull()
+        assertTrue(tooMany is BackupLimitExceeded && !tooMany.isByteLimit)
         assertNull(store.exportBackup(false).content)
         store.deleteDeck(deck.id)
 
         val escaped = "\u0001".repeat(BACKUP_MAX_BYTES / 6 + 1)
         store.saveDraft(escaped)
-        assertTrue(runCatching { store.exportBackup(true) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { BackupCodec.encode(store.exportBackup(true)) }.exceptionOrNull() is BackupLimitExceeded)
         assertNull(store.exportBackup(false).content)
         assertEquals(escaped, store.load().text)
     }
@@ -400,10 +364,6 @@ class SignDatabaseTest {
     }
 
     private fun largeBody(): String = "a".repeat(SIGN_CHUNK_CHARS - 1) + "😀\n" + "b".repeat(2 * 1024 * 1024)
-
-    private fun rawUtf16(text: String): ByteArray = ByteBuffer.allocate(text.length * Char.SIZE_BYTES).apply {
-        asCharBuffer().put(text)
-    }.array()
 
     private fun backup(settings: SignPreferences, content: BackupContent? = null) =
         SignBackup(BACKUP_FORMAT, BACKUP_VERSION, settings, content)

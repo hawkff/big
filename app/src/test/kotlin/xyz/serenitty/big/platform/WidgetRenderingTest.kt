@@ -4,15 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WidgetRenderingTest {
-    @Test fun liveWidgetUsesFallbackAndPreservesInternalWhitespace() {
-        assertEquals("big", widgetText("\n  \t", "big"))
-        assertEquals("Hello\n  world", widgetText(" \nHello\n  world  ", "big"))
-    }
 
     @Test fun previewBudgetEllipsizesWithoutSplittingASurrogatePair() {
         val prefix = "x".repeat(510)
-        assertEquals("$prefix😀", widgetText("$prefix😀", "big"))
-        assertEquals("$prefix…", widgetText("   $prefix😀more", "big"))
+        assertEquals("$prefix😀", widgetText("$prefix😀"))
+        assertEquals("$prefix…", widgetText("$prefix😀more"))
     }
 
     @Test fun bitmapScaleIsDensityLimitedAndHasABoundedLongEdge() {
