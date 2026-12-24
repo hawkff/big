@@ -49,7 +49,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -131,16 +130,12 @@ internal fun ChatMessages(
     list: LazyListState,
     modifier: Modifier = Modifier,
 ) {
-    // What the list last showed, read before this layout: it may have left the screen and missed messages since.
-    val (shown, atNewest) = remember(list) {
-        Snapshot.withoutReadObservation { list.layoutInfo.totalItemsCount to !list.canScrollBackward }
-    }
     // Reversed, so the newest message is item 0 and a shrinking window (the keyboard) keeps the bottom in place.
     LaunchedEffect(list) {
-        var follow = atNewest
-        var count = shown
+        var follow = true
+        var count = 0
         snapshotFlow { list.layoutInfo.totalItemsCount to list.canScrollBackward }.collect { (total, behind) ->
-            // The first messages keep a restored position.
+            // The first messages keep the position the list already has.
             if (total == count || count == 0) follow = !behind
             else if (follow && total > count) list.scrollToItem(0)
             count = total

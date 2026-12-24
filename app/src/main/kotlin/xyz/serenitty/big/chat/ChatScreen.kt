@@ -66,6 +66,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -161,7 +162,8 @@ fun ChatRoute(
 
     // Kept while a message is shown full screen, so closing it returns to the same place.
     val list = rememberLazyListState()
-    val farList = rememberLazyListState()
+    // The far pane starts at the newest message each time face to face opens.
+    val farList = key(session.turns.faceSelected != null) { rememberLazyListState() }
     val signText = session.signMessageId?.let { shown -> transcript?.messages?.find { it.id == shown }?.text }
     if (signText != null) {
         ChatSign(signText, settings, onChangePreferences) { session.signMessageId = null }

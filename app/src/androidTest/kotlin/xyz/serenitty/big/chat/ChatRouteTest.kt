@@ -369,7 +369,10 @@ class ChatRouteTest {
         val id = savedChat(messages = List(30) { ChatMessage(it + 1L, ChatSide.A, "Message $it", 1) })
         show(id)
         node(R.string.chat_unlock).performClick()
-        repeat(2) { icon(R.string.chat_face_to_face).performClick() }
+        icon(R.string.chat_face_to_face).performClick()
+        // The far pane, left scrolled back, must not reopen there.
+        compose.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(hasText("Message 0"))
+        icon(R.string.chat_face_to_face).performClick()
         repeat(3) { send("Long $it" + "\nline".repeat(12)) }
         send("Newest")
         icon(R.string.chat_face_to_face).performClick()
