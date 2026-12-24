@@ -4,7 +4,6 @@ import xyz.serenitty.big.contract.BACKUP_FORMAT
 import xyz.serenitty.big.contract.BACKUP_MAX_BYTES
 import xyz.serenitty.big.contract.BACKUP_MAX_ITEMS
 import xyz.serenitty.big.contract.BACKUP_VERSION
-import xyz.serenitty.big.contract.MAX_DECK_NAME_LENGTH
 import xyz.serenitty.big.contract.SignBackup
 import xyz.serenitty.big.contract.SignPreferences
 import java.io.ByteArrayInputStream
@@ -74,7 +73,7 @@ internal object BackupCodec {
         output.write('}'.code)
     }
 
-    private fun validate(backup: SignBackup) {
+    fun validate(backup: SignBackup) {
         require(backup.format == BACKUP_FORMAT && backup.version in 1..BACKUP_VERSION)
         backup.settings.validate()
         var minBytes = 0
@@ -115,9 +114,8 @@ internal object BackupCodec {
             require(collection.toSet().size == collection.size)
         }
         content.decks.forEach { deck ->
-            require(deck.name.length <= MAX_DECK_NAME_LENGTH)
+            deck.validate()
             text(deck.name)
-            require(deck.slides.isNotEmpty())
             deck.slides.forEach { text(it) }
         }
     }

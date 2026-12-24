@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Slideshow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -79,7 +80,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
@@ -125,7 +125,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
@@ -159,7 +158,7 @@ private enum class LibrarySection(@StringRes val label: Int) {
 
 /**
  * [onShowFavorite] shows a pinned phrase's full text, after pending removals commit and while the library is current.
- * [onEdit] receives a sign's full text for the editor; rows offer Edit only when it is set.
+ * [onEdit] receives a sign's full text for the editor.
  * [isCurrent] is checked after each suspension, right before showing, editing, playing or sharing,
  * so a result that arrives after the library stopped being the current screen is dropped.
  * [chats] are saved chat summaries; [onOpenChat] opens one locked, [onStartChat] starts an unsaved chat and
@@ -182,7 +181,7 @@ fun LibraryScreen(
     onOpenChat: (Long) -> Unit,
     onStartChat: () -> Unit,
     onImportChat: () -> Unit,
-    onEdit: ((String) -> Unit)? = null,
+    onEdit: (String) -> Unit,
     isCurrent: () -> Boolean = { true },
 ) {
     var section by rememberSaveable { mutableStateOf(LibrarySection.Recents) }
@@ -220,7 +219,7 @@ fun LibraryScreen(
     }
 
     fun notify(@StringRes message: Int) {
-        scope.launch { snackbars.showSnackbar(context.getString(message)) }
+        scope.launch { snackbars.showSnackbar(resources.getString(message)) }
     }
     LaunchedEffect(editor.actionFailed) {
         if (editor.actionFailed) {
@@ -261,7 +260,7 @@ fun LibraryScreen(
         undoJob = scope.launch {
             var undone = false
             try {
-                val result = snackbars.showSnackbar(message, context.getString(R.string.library_undo), duration = SnackbarDuration.Long)
+                val result = snackbars.showSnackbar(message, resources.getString(R.string.library_undo), duration = SnackbarDuration.Long)
                 undone = result == SnackbarResult.ActionPerformed
             } finally {
                 if (undone) removals.undo(ids) else removals.commit(commit, ids)
@@ -270,7 +269,7 @@ fun LibraryScreen(
     }
     fun removeRecents(ids: Set<Long>) =
         remove(recentRemovals, deleteRecents, ids, resources.getQuantityString(R.plurals.library_deleted_count, ids.size, ids.size))
-    fun removeFavorite(id: Long) = remove(favoriteRemovals, unpinFavorites, setOf(id), context.getString(R.string.library_unpinned))
+    fun removeFavorite(id: Long) = remove(favoriteRemovals, unpinFavorites, setOf(id), resources.getString(R.string.library_unpinned))
 
     fun runAction(block: suspend () -> Unit) {
         if (actionBusy || editor.saving) return
@@ -292,7 +291,15 @@ fun LibraryScreen(
     fun launchShare(send: Intent) {
         if (latestIsCurrent()) context.startActivity(Intent.createChooser(send, null))
     }
-    suspend fun share(text: String) = launchShare(libraryShareIntent(context, text))
+    fun editAction(text: suspend () -> String) = LibraryAction(R.string.library_edit, Icons.Rounded.Edit) {
+        runShowing {
+            val loaded = text()
+            if (latestIsCurrent()) onEdit(loaded)
+        }
+    }
+    fun shareAction(text: suspend () -> String) = LibraryAction(R.string.library_share, Icons.Rounded.Share) {
+        runAction { launchShare(libraryShareIntent(context, text())) }
+    }
     fun finishSelecting() {
         selecting = false
         selectedIds = emptySet()
@@ -302,7 +309,7 @@ fun LibraryScreen(
         when {
             draft != null && busy -> Unit
             picking -> {
-                editor.draft = draft?.copy(pickingHistory = false)
+                editor.draft = draft.copy(pickingHistory = false)
                 pickerQuery = ""
             }
             draft != null && draft.dirty -> confirmation = LibraryConfirmation(
@@ -496,26 +503,17 @@ fun LibraryScreen(
                                                             selecting = true
                                                             selectedIds = setOf(row.id)
                                                         },
-                                                        menu = buildList {
-                                                            if (onEdit != null) add(LibraryAction(R.string.library_edit, Icons.Rounded.Edit) {
-                                                                runShowing {
-                                                                    val text = actions.recentText(row.id)
-                                                                    if (latestIsCurrent()) onEdit(text)
-                                                                }
-                                                            })
-                                                            add(LibraryAction(R.string.library_pin, Icons.Rounded.PushPin) {
+                                                        menu = listOf(
+                                                            editAction { actions.recentText(row.id) },
+                                                            LibraryAction(R.string.library_pin, Icons.Rounded.PushPin) {
                                                                 runAction {
                                                                     actions.pin(actions.recentText(row.id))
                                                                     notify(R.string.library_pinned_message)
                                                                 }
-                                                            })
-                                                            add(LibraryAction(R.string.library_share, Icons.Rounded.Share) {
-                                                                runAction { share(actions.recentText(row.id)) }
-                                                            })
-                                                            add(LibraryAction(R.string.library_delete, Icons.Rounded.Delete) {
-                                                                removeRecents(setOf(row.id))
-                                                            })
-                                                        },
+                                                            },
+                                                            shareAction { actions.recentText(row.id) },
+                                                            LibraryAction(R.string.library_delete, Icons.Rounded.Delete) { removeRecents(setOf(row.id)) },
+                                                        ),
                                                     )
                                                 }
                                             }
@@ -549,18 +547,11 @@ fun LibraryScreen(
                                                     if (latestIsCurrent()) onShowFavorite(text)
                                                 }
                                             },
-                                            menu = buildList {
-                                                if (onEdit != null) add(LibraryAction(R.string.library_edit, Icons.Rounded.Edit) {
-                                                    runShowing {
-                                                        val text = actions.favoriteText(row.id)
-                                                        if (latestIsCurrent()) onEdit(text)
-                                                    }
-                                                })
-                                                add(LibraryAction(R.string.library_unpin, Icons.Rounded.PushPin) { removeFavorite(row.id) })
-                                                add(LibraryAction(R.string.library_share, Icons.Rounded.Share) {
-                                                    runAction { share(actions.favoriteText(row.id)) }
-                                                })
-                                            },
+                                            menu = listOf(
+                                                editAction { actions.favoriteText(row.id) },
+                                                LibraryAction(R.string.library_unpin, Icons.Rounded.PushPin) { removeFavorite(row.id) },
+                                                shareAction { actions.favoriteText(row.id) },
+                                            ),
                                         )
                                     }
                                 }
@@ -877,16 +868,11 @@ private data class LibraryConfirmation(
 
 @Composable
 private fun LibraryConfirmDialog(prompt: LibraryConfirmation, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.extraLarge) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(prompt.title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                Text(stringResource(prompt.message))
-                LibraryButtons {
-                    LibraryButton(prompt.cancel, onDismiss)
-                    LibraryButton(prompt.confirm, onConfirm)
-                }
-            }
-        }
-    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(prompt.title), Modifier.semantics { heading() }) },
+        text = { Text(stringResource(prompt.message), Modifier.verticalScroll(rememberScrollState())) },
+        dismissButton = { LibraryButton(prompt.cancel, onDismiss) },
+        confirmButton = { LibraryButton(prompt.confirm, onConfirm) },
+    )
 }

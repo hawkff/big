@@ -96,7 +96,7 @@ class ChatIsolationTest {
 
             // Widget: its pixels and content description derive only from this sign text and these settings.
             val widget = readWidgetSign(app)
-            assertEquals("Gate 4", widgetText(widget.text, app.getString(R.string.platform_widget_sample)))
+            assertEquals("Gate 4", widgetText(widget.text))
             assertNoChat("widget", widget.toString())
 
             assertNoChat("editor and history", store.ui.value.toString())

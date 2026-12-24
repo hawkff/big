@@ -45,7 +45,7 @@ class GlassProfileTest {
                         SideEffect { fallback.set(reason) }
                         key(style.value, editing.value) {
                             if (editing.value) {
-                                SignScreen(text.value, emptyList(), { text.value = it }, {}, {}, settings = prefs)
+                                SignScreen(text.value, { text.value = it }, {}, settings = prefs)
                             } else SettingsScreen(prefs, {}, {}, SettingsGroup.APP) {}
                         }
                     }

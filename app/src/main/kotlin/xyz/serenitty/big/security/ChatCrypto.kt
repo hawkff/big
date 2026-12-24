@@ -47,9 +47,8 @@ internal fun decodeChat(json: ByteArray): StoredChat {
     } catch (_: IllegalArgumentException) {
         throw corrupt()
     }
-    if (!chat.transcript.withinLimits()) throw ChatVaultException(Reason.TOO_LARGE)
-    if (!chat.transcript.isValid(saved = true)) throw corrupt()
-    return chat
+    if (chat.transcript.isValid(saved = true)) return chat
+    throw if (chat.transcript.withinLimits()) corrupt() else ChatVaultException(Reason.TOO_LARGE)
 }
 
 /** AES-256-GCM with a 128-bit tag; [nonce] must never repeat under [key]. */

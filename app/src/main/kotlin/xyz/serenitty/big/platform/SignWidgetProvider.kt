@@ -22,21 +22,19 @@ import kotlinx.coroutines.withContext
 class SignWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         val pending = goAsync()
-        requestWidgetRefresh(context) { pending?.finish() }
+        refreshWidgets(context) { pending?.finish() }
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
         val pending = goAsync()
-        requestWidgetRefresh(context) { pending?.finish() }
+        refreshWidgets(context) { pending?.finish() }
     }
 }
-
-fun refreshWidgets(context: Context) = requestWidgetRefresh(context)
 
 private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 private var widgetRefresh: Job? = null
 
-private fun requestWidgetRefresh(context: Context, finished: (() -> Unit)? = null) {
+fun refreshWidgets(context: Context, finished: (() -> Unit)? = null) {
     val app = context.applicationContext
     widgetScope.launch {
         widgetRefresh?.cancel()
@@ -49,7 +47,7 @@ private fun requestWidgetRefresh(context: Context, finished: (() -> Unit)? = nul
                 if (ids.isEmpty()) return@refresh
                 val (settings, text) = withContext(Dispatchers.IO) {
                     val sign = readWidgetSign(app)
-                    sign.settings to widgetText(sign.text, app.getString(R.string.platform_widget_sample))
+                    sign.settings to widgetText(sign.text)
                 }
                 for (id in ids) {
                     val views = withContext(Dispatchers.IO) {

@@ -165,7 +165,7 @@ class SignPresentationTest {
         // dim it and keep window focus after the sheet closes.
         compose.setContent {
             MaterialTheme {
-                SignScreen("Over here", emptyList(), {}, {}, {}, settings = FLASH_SETTINGS, initialDisplay = true)
+                SignScreen("Over here", {}, {}, settings = FLASH_SETTINGS, initialDisplay = true)
             }
         }
 

@@ -1,21 +1,18 @@
 package xyz.serenitty.big.glass
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.FrameMetrics
 import android.view.View
 import android.view.Window
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
@@ -25,8 +22,7 @@ import xyz.serenitty.big.contract.Glass
 @Composable
 internal fun glassGpuBudget(requested: Glass): GlassGpuBudget? {
     if (Build.VERSION.SDK_INT < 34) return null
-    val context = LocalView.current.context
-    val activity = remember(context) { context.glassActivity() } ?: return null
+    val activity = LocalActivity.current ?: return null
     val owner = activity as? ViewModelStoreOwner ?: return null
     val model = remember(owner) { ViewModelProvider(owner)[GlassGpuBudgetModel::class.java] }
     if (requested == Glass.OFF) {
@@ -121,10 +117,4 @@ internal class GlassGpuBudgetModel : ViewModel() {
 private fun Window.refreshBudgetNs(): Long {
     val hz = decorView.display?.refreshRate ?: return 0L
     return if (hz.isFinite() && hz > 0f) (1_000_000_000.0 / hz).toLong() else 0L
-}
-
-private tailrec fun Context.glassActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext?.glassActivity()
-    else -> null
 }

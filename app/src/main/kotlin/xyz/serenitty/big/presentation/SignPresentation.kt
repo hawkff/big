@@ -1,8 +1,6 @@
 package xyz.serenitty.big.presentation
 
-import androidx.annotation.StringRes
-import android.app.Activity
-import android.content.ContextWrapper
+import android.content.Context
 import android.database.ContentObserver
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -13,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +30,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -45,7 +43,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -54,7 +51,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -97,6 +93,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import xyz.serenitty.big.R
+import xyz.serenitty.big.appearance.SheetHeading
+import xyz.serenitty.big.appearance.SheetNote
+import xyz.serenitty.big.appearance.SheetSeam
+import xyz.serenitty.big.appearance.SheetSwitch
 import xyz.serenitty.big.appearance.typed
 import xyz.serenitty.big.contract.SignDeck
 import xyz.serenitty.big.contract.SignPreferences
@@ -287,17 +287,17 @@ internal fun SignPresentation(
                                 Icon(Icons.Rounded.FlashOn, contentDescription = null, Modifier.padding(end = ButtonDefaults.IconSpacing))
                                 Text(stringResource(R.string.presentation_flash))
                             }
-                            if (!colorsSafe) SheetNote(R.string.presentation_flash_red)
+                            if (!colorsSafe) SheetNote(stringResource(R.string.presentation_flash_red))
                         }
                         SheetSeam()
-                        PresentationToggle(stringResource(R.string.presentation_mirror), mirrored, { mirrored = it })
-                        PresentationToggle(stringResource(R.string.presentation_lock), locked, {
+                        SheetSwitch(stringResource(R.string.presentation_mirror), mirrored, { mirrored = it })
+                        SheetSwitch(stringResource(R.string.presentation_lock), locked, {
                             locked = it
                             controlsOpen = false
                         })
                         SheetSeam()
-                        if (!motionAllowed) SheetNote(R.string.presentation_reduced_motion)
-                        PresentationToggle(stringResource(R.string.presentation_ticker), playback.ticker, {
+                        if (!motionAllowed) SheetNote(stringResource(R.string.presentation_reduced_motion))
+                        SheetSwitch(stringResource(R.string.presentation_ticker), playback.ticker, {
                             playback.stop()
                             playback.ticker = it
                         }, enabled = motionAllowed)
@@ -310,7 +310,7 @@ internal fun SignPresentation(
                             )
                         }
                         if (deck != null && slideCount > 0) {
-                            PresentationToggle(stringResource(R.string.presentation_timed), playback.timed, {
+                            SheetSwitch(stringResource(R.string.presentation_timed), playback.timed, {
                                 playback.stop()
                                 playback.timed = it
                             }, enabled = motionAllowed)
@@ -321,7 +321,7 @@ internal fun SignPresentation(
                                     onValueChange = { playback.secondsPerSlide = it.roundToInt() },
                                     valueRange = SLIDE_DURATION_RANGE.first.toFloat()..SLIDE_DURATION_RANGE.last.toFloat(),
                                 )
-                                PresentationToggle(
+                                SheetSwitch(
                                     stringResource(R.string.presentation_repeat), playback.repeat, { playback.repeat = it },
                                 )
                             }
@@ -349,12 +349,7 @@ internal fun SignPresentation(
                 if (quickReplies.isNotEmpty()) {
                     item {
                         SheetSeam()
-                        Text(
-                            stringResource(R.string.presentation_quick_replies),
-                            Modifier.padding(top = 8.dp, bottom = 4.dp).semantics { heading() },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
+                        SheetHeading(stringResource(R.string.presentation_quick_replies), Modifier.padding(bottom = 4.dp))
                     }
                     items(quickReplies, key = { it.id }) { reply ->
                         ListItem(
@@ -405,19 +400,8 @@ internal fun SignPresentation(
 }
 
 @Composable
-private fun SheetNote(@StringRes text: Int) {
-    Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-}
-
-@Composable
 private fun SheetValue(text: String) {
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-}
-
-/** A quiet line between two parts of the controls sheet. */
-@Composable
-private fun SheetSeam() {
-    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
 }
 
 @Composable
@@ -435,24 +419,10 @@ private fun SlideButton(icon: ImageVector, label: Int, onClick: () -> Unit, enab
     }
 }
 
-@Composable
-private fun PresentationToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked, onCheckedChange = null, enabled = enabled)
-    }
-}
-
 /** Full brightness for the presenting window only while it is at least STARTED. */
 @Composable
 private fun MaxBrightness() {
-    val window = generateSequence(LocalView.current.context) { (it as? ContextWrapper)?.baseContext }
-        .filterIsInstance<Activity>().firstOrNull()?.window ?: return
+    val window = LocalActivity.current?.window ?: return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(window, lifecycle) {
         val previous = window.attributes.screenBrightness
@@ -522,14 +492,14 @@ private fun FlashInput(flash: AttentionFlash, shake: Boolean, onShake: () -> Uni
 
 @Composable
 private fun PresentationClock(playback: PresentationPlayback): Boolean {
-    val resolver = LocalContext.current.contentResolver
+    val context = LocalContext.current
+    val resolver = context.contentResolver
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    fun systemAllowsMotion() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-    var motionAllowed by remember(resolver) { mutableStateOf(systemAllowsMotion()) }
+    var motionAllowed by remember(context) { mutableStateOf(context.systemAllowsMotion()) }
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     DisposableEffect(playback, resolver, lifecycle) {
         fun refreshMotion() {
-            motionAllowed = systemAllowsMotion()
+            motionAllowed = context.systemAllowsMotion()
             if (!motionAllowed) playback.stop()
         }
         val motionObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -557,3 +527,6 @@ private fun PresentationClock(playback: PresentationPlayback): Boolean {
     }
     return motionAllowed && foreground
 }
+
+/** False under reduced motion, which sets the animator duration scale to 0. */
+internal fun Context.systemAllowsMotion() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f

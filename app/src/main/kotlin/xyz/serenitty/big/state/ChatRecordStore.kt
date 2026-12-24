@@ -76,22 +76,13 @@ internal abstract class ChatDao : ChatRecords {
     @Transaction
     override suspend fun read(id: Long): ChatRecord? {
         val chat = readRecord(id) ?: return null
-        val chunks = readChunks(id)
-        val size = chunks.sumOf { it.size }
+        val payload = readChunks(id).join()
         // Missing chunks: an empty key wrap, which the vault reports as damaged, never a crash.
-        if (size < chat.keyWrapBytes) {
-            return ChatRecord(ChatRecordInfo(chat.id, chat.createdAt, chat.updatedAt), ciphertext = ByteArray(0), keyWrap = ByteArray(0))
-        }
-        val payload = ByteArray(size)
-        var offset = 0
-        for (chunk in chunks) {
-            chunk.copyInto(payload, offset)
-            offset += chunk.size
-        }
+        val complete = payload.size >= chat.keyWrapBytes
         return ChatRecord(
             ChatRecordInfo(chat.id, chat.createdAt, chat.updatedAt),
-            ciphertext = payload.copyOfRange(chat.keyWrapBytes, payload.size),
-            keyWrap = payload.copyOf(chat.keyWrapBytes),
+            ciphertext = if (complete) payload.copyOfRange(chat.keyWrapBytes, payload.size) else ByteArray(0),
+            keyWrap = if (complete) payload.copyOf(chat.keyWrapBytes) else ByteArray(0),
         )
     }
 
@@ -99,13 +90,7 @@ internal abstract class ChatDao : ChatRecords {
     @Transaction
     override suspend fun keyWrap(id: Long): ByteArray? {
         val chat = readRecord(id) ?: return null
-        val chunks = readFirstChunks(id, (chat.keyWrapBytes + CHAT_CHUNK_BYTES - 1) / CHAT_CHUNK_BYTES)
-        val payload = ByteArray(chunks.sumOf { it.size })
-        var offset = 0
-        for (chunk in chunks) {
-            chunk.copyInto(payload, offset)
-            offset += chunk.size
-        }
+        val payload = readFirstChunks(id, (chat.keyWrapBytes + CHAT_CHUNK_BYTES - 1) / CHAT_CHUNK_BYTES).join()
         return if (payload.size < chat.keyWrapBytes) ByteArray(0) else payload.copyOf(chat.keyWrapBytes)
     }
 
@@ -140,4 +125,14 @@ internal abstract class ChatDao : ChatRecords {
             insertChunk(ChatChunk(id, part, payload.copyOfRange(start, minOf(start + CHAT_CHUNK_BYTES, payload.size))))
         }
     }
+}
+
+private fun List<ByteArray>.join(): ByteArray {
+    val joined = ByteArray(sumOf { it.size })
+    var offset = 0
+    for (chunk in this) {
+        chunk.copyInto(joined, offset)
+        offset += chunk.size
+    }
+    return joined
 }

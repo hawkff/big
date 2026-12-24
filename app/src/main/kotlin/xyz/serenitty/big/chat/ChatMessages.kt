@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -127,19 +127,18 @@ internal fun ChatMessages(
     actions: BubbleActions,
     onZoom: (Float) -> Unit,
     onZoomEnd: () -> Unit,
+    list: LazyListState,
     modifier: Modifier = Modifier,
 ) {
-    val list = rememberLazyListState()
     // Reversed, so the newest message is item 0 and a shrinking window (the keyboard) keeps the bottom in place.
     LaunchedEffect(list) {
         var follow = true
-        var count = -1
+        var count = 0
         snapshotFlow { list.layoutInfo.totalItemsCount to list.canScrollBackward }.collect { (total, behind) ->
-            if (total == count) follow = !behind
-            else {
-                if (follow && total > count && total > 0) list.scrollToItem(0)
-                count = total
-            }
+            // The first messages keep the position the list already has.
+            if (total == count || count == 0) follow = !behind
+            else if (follow && total > count) list.scrollToItem(0)
+            count = total
         }
     }
     val zoomTo by rememberUpdatedState(onZoom)
@@ -330,12 +329,13 @@ internal fun FacePane(
     motion: Boolean,
     actions: BubbleActions,
     focus: FocusRequester,
+    list: LazyListState,
     onSelectFar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
         ChatMessages(
-            transcript, side, session.zoom, session.showTimes, motion, actions, session::zoomBy, session::commitZoom,
+            transcript, side, session.zoom, session.showTimes, motion, actions, session::zoomBy, session::commitZoom, list,
             Modifier.weight(1f).fillMaxWidth(),
         )
         val name = sideName(transcript, side)
