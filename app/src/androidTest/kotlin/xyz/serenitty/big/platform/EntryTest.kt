@@ -77,5 +77,16 @@ class EntryTest {
         for (intent in badNewChats) assertEquals(Entry.Invalid, parseEntry(intent))
     }
 
+    @Test fun onlyThePrivateWidgetAliasCanOpenAPinnedPhrase() {
+        val intent = Intent(ACTION_SHOW_PINNED, Uri.fromParts(PHRASE_SCHEME, "7", null))
+        assertEquals(Entry.Ignore, parseEntry(intent))
+        intent.setClassName("xyz.serenitty.big", "xyz.serenitty.big.MainActivity")
+        assertEquals(Entry.Ignore, parseEntry(intent))
+        intent.setClassName("xyz.serenitty.big", PHRASE_ALIAS)
+        assertEquals(Entry.ShowPinned(7), parseEntry(intent))
+        assertEquals(Entry.Ignore, parseEntry(intent.setData(null)))
+        assertEquals(Entry.Ignore, parseEntry(intent.setData(Uri.parse("big-phrase:invalid"))))
+    }
+
     private fun plainSend(text: String?) = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
 }

@@ -1,11 +1,13 @@
 package xyz.serenitty.big.platform
 
+import android.app.Activity
 import android.app.Application
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
@@ -17,7 +19,9 @@ import android.view.LayoutInflater
 import android.widget.ImageView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +35,7 @@ import xyz.serenitty.big.state.SignViewModel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -173,6 +178,88 @@ class SignWidgetHostDeviceTest {
                     if (stateChanged) awaitStore { store.restoreBackup(original, store.ui.value.revision) }
                 }
             }
+        }
+    }
+
+    @Test fun aPhraseWidgetShowsItsChosenPinOpensItFullScreenAndAsksAgainOnceUnpinned() {
+        assumeTrue(
+            "Requires -e platformWidgetHost true and adb shell appwidget grantbind on a fresh emulator",
+            InstrumentationRegistry.getArguments().getString("platformWidgetHost") == "true",
+        )
+        val phrases = ComponentName(context, PhraseWidgetProvider::class.java)
+        val manager = AppWidgetManager.getInstance(context)
+        assertTrue("Use a fresh emulator", manager.getAppWidgetIds(phrases).isEmpty())
+        val store = onMain { SignViewModel(context.applicationContext as Application) }
+        val original = awaitStore { store.exportBackup(includeContent = true) }
+        val host = AppWidgetHost(context, 0x426968)
+        val id = host.allocateAppWidgetId()
+        try {
+            awaitStore {
+                store.pin("  Which platform?\n")
+                store.pin("Another phrase")
+            }
+            val pinned = store.ui.value.favorites.single { it.preview.trim() == "Which platform?" }
+            assertTrue(manager.bindAppWidgetIdIfAllowed(id, phrases, options(128, 64, 128, 64)))
+            val view = onMain { host.createView(context, id, manager.getAppWidgetInfo(id)).also { host.startListening() } }
+            val choose = context.getString(R.string.platform_phrase_choose)
+            await("a request to choose a phrase") { frame(view)?.takeIf { it.description == choose } }
+
+            val configure = Intent(context, PhraseWidgetActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            ActivityScenario.launchActivityForResult<PhraseWidgetActivity>(configure).use { scenario ->
+                compose.waitUntil(10_000) { compose.onAllNodes(hasText("Which platform?", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("Which platform?", substring = true).performClick()
+                assertEquals(Activity.RESULT_OK, scenario.result.resultCode)
+                assertEquals(id, scenario.result.resultData.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
+            }
+            await("the chosen phrase") { frame(view)?.takeIf { it.description == "Which platform?" } }
+            assertEquals(pinned.id, phraseChoice(context, id))
+            val paper = 0xff124578.toInt()
+            onMain { store.edit("Unrelated draft") }
+            awaitStore { store.setPreferences(original.settings.copy(paper = paper)) }
+            await("the same pin with new colors") {
+                frame(view)?.takeIf { it.description == "Which platform?" && it.paper == paper }
+            }
+
+            ActivityScenario.launch(MainActivity::class.java).use {
+                waitForEditor()
+                onMain { assertTrue(view.findViewById<ImageView>(R.id.platform_widget_sign).performClick()) }
+                compose.waitUntil(10_000) {
+                    compose.onAllNodes(hasContentDescription(context.getString(R.string.presentation_controls))).fetchSemanticsNodes().isNotEmpty()
+                }
+                assertEquals("  Which platform?\n", store.ui.value.text)
+            }
+
+            awaitStore { store.unpin(pinned.id) }
+            await("a request to choose again") { frame(view)?.takeIf { it.description == choose } }
+        } finally {
+            onMain { host.stopListening() }
+            host.deleteAppWidgetId(id)
+            host.deleteHost()
+            awaitStore { store.restoreBackup(original, store.ui.value.revision) }
+        }
+    }
+
+    @Test fun changingAChoiceDoesNotRetargetAnOlderWidgetFrame() {
+        val first = showPhrase(context, 1, 23)
+        assertNotEquals(first, showPhrase(context, 1, 24))
+        assertNotEquals(first, showPhrase(context, 2, 23))
+        assertNotEquals(choosePhrase(context, 1), choosePhrase(context, 2))
+    }
+
+    @Test fun theTileRequiresSystemPermissionAndPhraseLaunchesArePrivate() {
+        val pm = context.packageManager
+        val tile = pm.getServiceInfo(ComponentName(context, SignTileService::class.java), 0)
+        assertTrue(tile.exported)
+        assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", tile.permission)
+        val alias = pm.getActivityInfo(ComponentName(context, PHRASE_ALIAS), 0)
+        assertTrue(!alias.exported)
+        assertEquals(MainActivity::class.java.name, alias.targetActivity)
+    }
+
+    @Test fun choosingAPhraseIsRefusedForAWidgetThatIsNotAPhraseWidget() {
+        val stray = Intent(context, PhraseWidgetActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 12_345)
+        ActivityScenario.launchActivityForResult<PhraseWidgetActivity>(stray).use {
+            assertEquals(Activity.RESULT_CANCELED, it.result.resultCode)
         }
     }
 

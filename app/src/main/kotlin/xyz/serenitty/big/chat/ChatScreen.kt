@@ -474,7 +474,7 @@ private fun ChatSign(text: String, settings: SignPreferences, onChange: (SignPre
     ImmersiveSignBars()
     Box(Modifier.fillMaxSize().background(Color(settings.paper))) {
         SignPresentation(
-            text, settings, deck = null, onExit = onExit, onChange = onChange,
+            text, settings, deck = null, onExit = onExit, onChange = onChange, speech = null,
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.waterfall).union(WindowInsets.captionBar)),
         )
     }

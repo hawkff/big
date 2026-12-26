@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runInterruptible
@@ -206,6 +207,12 @@ internal abstract class SignDao : SignStore {
 
     @Query("SELECT id, preview FROM sign_favorites ORDER BY id DESC")
     protected abstract suspend fun readFavorites(): List<RecentItem>
+
+    @Query("SELECT json FROM sign_settings WHERE id = 1")
+    abstract fun observePreferences(): Flow<String?>
+
+    @Query("SELECT body FROM favorite_chunks WHERE favoriteId = :id AND part = :part")
+    protected abstract suspend fun readFavoritePart(id: Long, part: Int): ByteArray?
 
     @Query("SELECT id FROM sign_favorites ORDER BY id DESC")
     protected abstract suspend fun readFavoriteIds(): List<Long>
@@ -458,15 +465,19 @@ internal abstract class SignDao : SignStore {
     }
 
     @Transaction
-    open suspend fun readWidget(): WidgetSign = WidgetSign(widgetText(), readSettings().preferences())
+    open suspend fun readWidget(): WidgetSign = WidgetSign(widgetText(null), readSettings().preferences())
 
-    private suspend fun widgetText(): String {
+    @Transaction
+    open suspend fun readWidgetPhrase(id: Long): WidgetSign = WidgetSign(widgetText(id), readSettings().preferences())
+
+    private suspend fun widgetText(phraseId: Long?): String {
         val preview = StringBuilder()
         var end = 0
         var part = 0
         // Trim in bounded space, including signs with very long runs of leading or trailing whitespace.
         while (true) {
-            val chunk = readCurrentPart(part++) ?: break
+            val chunk = if (phraseId == null) readCurrentPart(part++) else readFavoritePart(phraseId, part++)
+            if (chunk == null) break
             for (char in ByteBuffer.wrap(chunk).asCharBuffer()) {
                 if (char.isWhitespace()) {
                     if (preview.isNotEmpty() && preview.length < WIDGET_MAX_CHARS) preview.append(char)
@@ -477,7 +488,7 @@ internal abstract class SignDao : SignStore {
                 }
             }
         }
-        return if (end == 0) DEFAULT_SIGN_TEXT else preview.substring(0, end)
+        return if (end == 0 && phraseId == null) DEFAULT_SIGN_TEXT else preview.substring(0, end)
     }
 
     private suspend fun currentText(): String = readCurrent().text() ?: DEFAULT_SIGN_TEXT
@@ -593,9 +604,13 @@ internal fun signDatabase(context: Context): SignDatabase = openedDatabase ?: sy
 
 internal fun signDao(context: Context): SignDao = signDatabase(context).signDao()
 
-/** Observe committed current-sign and appearance updates in application scope, not a screen lifecycle. */
 fun committedWidgetUpdates(application: Application): Flow<Long> = signDao(application).observeWidgetRevision()
     .map { it ?: 0L }.distinctUntilChanged()
+
+// Draft edits do not change a pinned widget. Observe pin changes without loading the whole list.
+internal fun committedPhraseUpdates(application: Application): Flow<Unit> = signDatabase(application).run {
+    combine(signDao().observePreferences().distinctUntilChanged(), invalidationTracker.createFlow("sign_favorites")) { _, _ -> Unit }
+}
 
 suspend fun readWidgetSign(context: Context): WidgetSign = withContext(Dispatchers.IO) {
     try {

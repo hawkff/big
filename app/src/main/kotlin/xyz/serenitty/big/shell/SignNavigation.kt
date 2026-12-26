@@ -51,8 +51,8 @@ internal class SignNavigation : ViewModel() {
     private val shares = Channel<PendingShare>(capacity = 8)
     private var epoch = 0L
     private var quickReplyToken = 0L
-    private var attached = false
     private var ui: StateFlow<SignUiState>? = null
+    private var actions: FeatureActions? = null
     private var beforeDisplay: suspend () -> Unit = {}
     // Display writes this class started that have not returned; the store finishes them in order.
     private var displaysInFlight = 0
@@ -62,9 +62,9 @@ internal class SignNavigation : ViewModel() {
 
     /** [beforeDisplay] finishes right before each display write starts. */
     fun attach(ui: StateFlow<SignUiState>, actions: FeatureActions, restored: Boolean, beforeDisplay: suspend () -> Unit = {}) {
-        if (attached) return
-        attached = true
+        if (this.actions != null) return
         this.ui = ui
+        this.actions = actions
         this.beforeDisplay = beforeDisplay
         // Saved state with a new ViewModel means the process died; the restored route can predate a share committed before.
         if (restored) signRequested = true
@@ -117,6 +117,10 @@ internal class SignNavigation : ViewModel() {
                 supersedeFavorite()
                 if (shares.trySend(PendingShare(entry.text, epoch)).isSuccess) sharesInFlight++ else failed = true
             }
+            is Entry.ShowPinned -> {
+                supersedePendingInput()
+                quickReply(checkNotNull(actions), entry.id, show = true) {}
+            }
         }
     }
 
@@ -152,6 +156,9 @@ internal class SignNavigation : ViewModel() {
         val token = ++quickReplyToken
         viewModelScope.launch {
             try {
+                // A widget can ask before the store has loaded.
+                ui?.first { it.ready || it.error }
+                if (token != quickReplyToken) return@launch
                 val text = actions.favoriteText(id)
                 if (token != quickReplyToken) return@launch
                 if (show) display(actions, text) { token == quickReplyToken } else edit(text)

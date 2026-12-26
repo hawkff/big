@@ -80,6 +80,24 @@ class SignNavigationTest {
         assertFalse(nav.shareIncoming)
     }
 
+    @Test fun aPinnedPhraseFromAWidgetWaitsForTheStoreThenShows() {
+        val actions = FavoriteActions()
+        actions.ui.update { it.copy(ready = false) }
+        val nav = SignNavigation()
+        nav.attach(actions.ui, actions, restored = false)
+        nav.deliver(Entry.ShowPinned(7L))
+        assertTrue(actions.reads.isEmpty())
+        actions.ui.update { it.copy(ready = true) }
+        actions.reads.getValue(7L).complete("On my way")
+        assertEquals(listOf("On my way"), actions.writes)
+        assertTrue(nav.initialDisplay)
+
+        // The phrase was unpinned before the widget caught up.
+        nav.deliver(Entry.ShowPinned(8L))
+        actions.reads.getValue(8L).completeExceptionally(IllegalStateException("No longer pinned"))
+        assertTrue(nav.failed)
+    }
+
     @Test fun aSupersededFavoriteThatFailsToLoadReportsNoError() {
         val actions = FavoriteActions()
         val nav = SignNavigation()

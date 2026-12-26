@@ -33,9 +33,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -83,9 +85,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -116,6 +120,8 @@ internal fun SignPresentation(
     onQuickReply: (Long) -> Unit = {},
     onChange: (SignPreferences) -> Unit = {},
     flash: AttentionFlash = remember { AttentionFlash() },
+    /** Null where the text must not reach the speech engine, which is another app. */
+    speech: SignSpeech? = rememberSignSpeech(),
 ) {
     val slideCount = deck?.slides?.size ?: 1
     val playback = rememberSaveable(saver = PresentationPlayback.saver(slideCount)) { PresentationPlayback(slideCount) }
@@ -151,6 +157,9 @@ internal fun SignPresentation(
         Paint().apply { colorFilter = ColorFilter.colorMatrix(inkPaperInversion(settings.ink, settings.paper)) }
     }
     val tickerDistance = remember(playback) { { playback.tickerDistanceDp } }
+    val shownText = deck?.slides?.get(playback.slide) ?: text
+    // A new slide ends the reading of the last one.
+    DisposableEffect(speech, playback.slide, shownText) { onDispose { speech?.stop() } }
     val density = LocalDensity.current
     var controlsHeight by remember(density) { mutableStateOf(48.dp) }
     val signModifier = Modifier.fillMaxSize().then(
@@ -289,6 +298,7 @@ internal fun SignPresentation(
                             }
                             if (!colorsSafe) SheetNote(stringResource(R.string.presentation_flash_red))
                         }
+                        if (speech != null) SpeakButton(speech, shownText)
                         SheetSeam()
                         SheetSwitch(stringResource(R.string.presentation_mirror), mirrored, { mirrored = it })
                         SheetSwitch(stringResource(R.string.presentation_lock), locked, {
@@ -397,6 +407,26 @@ internal fun SignPresentation(
             },
         )
     }
+}
+
+@Composable
+private fun SpeakButton(speech: SignSpeech, text: String) {
+    FilledTonalButton(
+        onClick = { if (speech.speaking) speech.stop() else speech.start(text) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp),
+    ) {
+        Icon(
+            if (speech.speaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = null, Modifier.padding(end = ButtonDefaults.IconSpacing),
+        )
+        Text(stringResource(if (speech.speaking) R.string.presentation_speak_stop else R.string.presentation_speak))
+    }
+    val note = when {
+        speech.failed -> R.string.presentation_speak_failed
+        speech.speaking && speech.muted -> R.string.presentation_speak_muted
+        else -> null
+    }
+    if (note != null) Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { SheetNote(stringResource(note)) }
 }
 
 @Composable
