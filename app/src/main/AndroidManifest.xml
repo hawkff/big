@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
     <application
         android:name=".SignApplication"
         android:allowBackup="false"
@@ -76,7 +81,31 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <receiver android:name=".platform.SignWidgetProvider" android:exported="false">
+        <activity-alias android:name=".platform.ShowPinnedPhrase" android:targetActivity=".MainActivity"
+            android:exported="false" />
+        <service android:name=".platform.SignTileService" android:exported="true"
+            android:icon="@drawable/platform_tile" android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <!-- Launchers start it for a new widget, so it is exported; it accepts only this app's phrase widgets. -->
+        <activity android:name=".platform.PhraseWidgetActivity" android:exported="true"
+            android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".platform.PhraseWidgetProvider" android:exported="false"
+            android:label="@string/platform_widget_phrase">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/platform_phrase_widget" />
+        </receiver>
+        <receiver android:name=".platform.SignWidgetProvider" android:exported="false"
+            android:label="@string/platform_widget_sign">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

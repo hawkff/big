@@ -3,6 +3,9 @@
     <string name="platform_shortcut_open">Open App</string>
     <string name="platform_shortcut_show">Show Message</string>
     <string name="platform_shortcut_new_chat">New Chat</string>
+    <string name="platform_widget_sign">Current sign</string>
+    <string name="platform_widget_phrase">Pinned phrase</string>
+    <string name="platform_phrase_choose">Choose a pinned phrase</string>
     <string name="platform_widget_sample" translatable="false">big</string>
     <string name="platform_icon_heading">Launcher icon</string>
     <string name="platform_icon_big">Big</string>

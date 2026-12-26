@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -51,6 +53,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import kotlinx.coroutines.awaitCancellation
 
 // Amber ink on black paper: a color no other window here draws.
 private val FLASH_SETTINGS = SignPreferences(ink = 0xFFFFB454.toInt(), flashNoticeSeen = true)
@@ -114,6 +117,29 @@ class SignPresentationTest {
         compose.onNodeWithText(label(R.string.presentation_unlock)).performClick()
         openControls()
         compose.onNodeWithText(compose.activity.getString(R.string.presentation_slide, deck.name, 2, 3)).assertExists()
+    }
+
+    @Test
+    fun speakAloudReadsTheShownSlideAndStopsWhenItChanges() {
+        val deck = SignDeck("Gates", listOf("Gate A", "Gate B"))
+        val events = mutableListOf<String>()
+        compose.setContent {
+            MaterialTheme {
+                val scope = rememberCoroutineScope()
+                val speech = remember {
+                    SignSpeech(scope) { text -> events += text; try { awaitCancellation() } finally { events += "stop" } }
+                }
+                SignPresentation("", SignPreferences(), deck, {}, Modifier.fillMaxSize(), speech = speech)
+            }
+        }
+        openControls()
+        compose.onNodeWithText(label(R.string.presentation_speak)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.presentation_speak_stop)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.presentation_next)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.presentation_speak)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.presentation_speak_stop)).performClick()
+        compose.onNodeWithText(label(R.string.presentation_speak)).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf("Gate A", "stop", "Gate B", "stop"), events) }
     }
 
     @Test

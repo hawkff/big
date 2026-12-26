@@ -8,14 +8,18 @@ import android.os.SystemClock
 import androidx.fragment.app.FragmentActivity
 import xyz.serenitty.big.contract.ChatAuthenticator
 import xyz.serenitty.big.contract.ChatVault
+import xyz.serenitty.big.platform.PhraseWidgetProvider
+import xyz.serenitty.big.platform.SignWidgetProvider
 import xyz.serenitty.big.platform.refreshWidgets
 import xyz.serenitty.big.security.chatAuthenticator
 import xyz.serenitty.big.security.openChatVault
+import xyz.serenitty.big.state.committedPhraseUpdates
 import xyz.serenitty.big.state.committedWidgetUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -62,8 +66,13 @@ class SignApplication : Application() {
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
+        watch(SignWidgetProvider::class.java, ::committedWidgetUpdates)
+        watch(PhraseWidgetProvider::class.java, ::committedPhraseUpdates)
+    }
+
+    private fun <T> watch(provider: Class<out SignWidgetProvider>, updates: (Application) -> Flow<T>) {
         scope.launch {
-            flow { emitAll(committedWidgetUpdates(this@SignApplication)) }
+            flow { emitAll(updates(this@SignApplication)) }
                 .retryWhen { cause, attempt ->
                     if (cause is SQLiteException && attempt < 3) {
                         delay(500L shl attempt.toInt())
@@ -71,7 +80,7 @@ class SignApplication : Application() {
                     } else false
                 }
                 .catch { android.util.Log.w("SignWidget", "Could not observe sign changes") }
-                .collect { refreshWidgets(this@SignApplication) }
+                .collect { refreshWidgets(this@SignApplication, provider) }
         }
     }
 }

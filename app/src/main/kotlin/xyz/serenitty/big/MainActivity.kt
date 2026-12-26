@@ -136,7 +136,10 @@ class MainActivity : FragmentActivity() {
         // A local, because the shell outlives this activity and keeps the first lambda it is given.
         val store = sign
         // Library removals still waiting for Undo finish before a shared or pinned sign is shown, so they cannot delete it.
-        nav.attach(store.ui, store, restored = savedInstanceState != null, beforeDisplay = { library.flushRemovals(store) })
+        val application = app
+        nav.attach(store.ui, store, restored = savedInstanceState != null, beforeDisplay = { library.flushRemovals(store) }) { entry ->
+            store.displayPinned(entry.id) { isCurrentPhrase(application, entry) }
+        }
         if (savedInstanceState == null) nav.deliver(parseEntry(intent))
         // When the whole app leaves the foreground, drop the unsaved chat, unless its one continuing operation still runs.
         lifecycleScope.launch {

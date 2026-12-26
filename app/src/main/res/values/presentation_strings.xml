@@ -22,6 +22,10 @@
     <string name="presentation_flash_notice_title">Flashing sign</string>
     <string name="presentation_flash_notice">Attention flash swaps the sign colors up to 3 times, no more than twice per second. Flashing light can affect people with photosensitive epilepsy. You can turn it off in Presentation settings.</string>
     <string name="presentation_flash_confirm">Flash</string>
+    <string name="presentation_speak">Speak aloud</string>
+    <string name="presentation_speak_stop">Stop speaking</string>
+    <string name="presentation_speak_muted">The media volume is off.</string>
+    <string name="presentation_speak_failed">Couldn’t speak this sign. It needs a text-to-speech voice that works offline. You can add one in the phone’s settings.</string>
     <string name="presentation_cancel">Cancel</string>
     <string name="presentation_quick_replies">Pinned replies</string>
 </resources>

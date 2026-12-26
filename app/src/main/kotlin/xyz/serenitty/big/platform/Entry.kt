@@ -1,5 +1,6 @@
 package xyz.serenitty.big.platform
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import xyz.serenitty.big.MainActivity
@@ -7,6 +8,9 @@ import xyz.serenitty.big.MainActivity
 const val ACTION_OPEN_APP = "xyz.serenitty.big.action.OPEN_APP"
 const val ACTION_SHOW_MESSAGE = "xyz.serenitty.big.action.SHOW_MESSAGE"
 const val ACTION_NEW_CHAT = "xyz.serenitty.big.action.NEW_CHAT"
+internal const val PHRASE_ALIAS = "xyz.serenitty.big.platform.ShowPinnedPhrase"
+internal const val ACTION_SHOW_PINNED = "xyz.serenitty.big.action.SHOW_PINNED"
+internal const val PHRASE_SCHEME = "big-phrase"
 
 sealed interface Entry {
     data object Ignore : Entry
@@ -14,6 +18,8 @@ sealed interface Entry {
     /** An empty, unsaved chat; the intent carries no text into it. */
     data object NewChat : Entry
     data class Show(val text: String) : Entry
+    /** A pinned phrase by its ID; the intent carries no text. */
+    data class ShowPinned(val id: Long, val widgetId: Int) : Entry
     data object Invalid : Entry
 }
 
@@ -21,6 +27,14 @@ sealed interface Entry {
 fun parseEntry(intent: Intent): Entry {
     val action = intent.action
     if (action == Intent.ACTION_SEND_MULTIPLE) return Entry.Invalid
+    if (action == ACTION_SHOW_PINNED) {
+        // Only the widget's immutable PendingIntent can launch the private alias.
+        if (intent.component?.className != PHRASE_ALIAS) return Entry.Ignore
+        val data = intent.data?.takeIf { it.scheme == PHRASE_SCHEME } ?: return Entry.Ignore
+        val id = data.schemeSpecificPart?.toLongOrNull() ?: return Entry.Ignore
+        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        return if (id > 0 && widgetId > 0) Entry.ShowPinned(id, widgetId) else Entry.Ignore
+    }
     if (action != Intent.ACTION_SEND && action != ACTION_SHOW_MESSAGE && action != ACTION_OPEN_APP && action != ACTION_NEW_CHAT) {
         return Entry.Ignore
     }

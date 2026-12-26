@@ -1,6 +1,7 @@
 package xyz.serenitty.big.chat
 
 import android.net.Uri
+import android.view.KeyEvent
 import android.view.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -359,6 +360,11 @@ class ChatRouteTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Message 0"))
         bubble("Message 0").performClick()
         compose.onNode(composer).assertDoesNotExist()
+        // Chat text never goes to the speech engine, which is another app.
+        icon(R.string.presentation_controls).performClick()
+        node(R.string.presentation_mirror).assertExists()
+        node(R.string.presentation_speak).assertDoesNotExist()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.onNode(SemanticsMatcher("closes the sign") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label(R.string.sign_edit_action) })
             .performClick()
         compose.onNode(composer).assertExists()

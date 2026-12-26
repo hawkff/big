@@ -66,7 +66,16 @@ class SignViewModel @MainThread constructor(application: Application) : AndroidV
     override suspend fun deck(id: Long): SignDeck = ordered { deck(id) }
     override suspend fun saveDeck(id: Long?, deck: SignDeck) = ordered { saveDeck(id, deck) }
     override suspend fun deleteDeck(id: Long) = ordered { deleteDeck(id) }
-    override suspend fun displayText(text: String) = ordered { displayText(text, owner = this@SignViewModel) }
+    override suspend fun displayText(text: String) = ordered { display(this@SignViewModel) { text } }
+
+    internal suspend fun displayPinned(id: Long, isCurrent: suspend () -> Boolean) = ordered {
+        display(this@SignViewModel) {
+            val text = favoriteText(id)
+            check(isCurrent()) { "The widget selection changed." }
+            text
+        }
+    }
+
     override suspend fun exportBackup(includeContent: Boolean): SignBackup = ordered { exportBackup(includeContent) }
     override suspend fun restoreBackup(backup: SignBackup, expectedRevision: Long) =
         ordered { restoreBackup(backup, expectedRevision) }
