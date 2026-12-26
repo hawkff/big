@@ -66,9 +66,6 @@ big runs on Android 8.0 and later.
 Download the APK from the [latest release][releases] and open it on your
 phone. For automatic updates, tap the Obtainium badge above.
 
-The v0.0.1 APK predates Speak aloud, the Quick Settings tile and the Pinned
-phrase widget. To try them now, [build from source](#build-from-source).
-
 [releases]: https://github.com/hawkff/big/releases/latest
 
 ## How to use it
