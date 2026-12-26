@@ -9,6 +9,7 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
+import android.database.sqlite.SQLiteException
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
@@ -220,6 +221,12 @@ class SignWidgetHostDeviceTest {
                 frame(view)?.takeIf { it.description == "Which platform?" && it.paper == paper }
             }
 
+            // A temporary read failure must hide the text without changing what the widget opens.
+            awaitStore { refreshPhraseWidget(context, id) { throw SQLiteException("Temporarily unavailable") } }
+            await("a neutral preview that keeps the shortcut") {
+                onMain { view.findViewById<ImageView>(R.id.platform_widget_sign)?.contentDescription }
+                    ?.takeIf { it == context.getString(R.string.platform_widget_phrase) }
+            }
             ActivityScenario.launch(MainActivity::class.java).use {
                 waitForEditor()
                 onMain { assertTrue(view.findViewById<ImageView>(R.id.platform_widget_sign).performClick()) }
@@ -244,6 +251,7 @@ class SignWidgetHostDeviceTest {
             assertTrue(!store.ui.value.selectingRecent)
             awaitStore { store.unpin(second.id) }
             await("a request to choose again") { frame(view)?.takeIf { it.description == choose } }
+            assertEquals(0L, phraseChoice(context, id))
         } finally {
             onMain { host.stopListening() }
             host.deleteAppWidgetId(id)

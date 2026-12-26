@@ -10,6 +10,7 @@ import android.util.Log
 import android.widget.RemoteViews
 import xyz.serenitty.big.R
 import xyz.serenitty.big.contract.SignPreferences
+import xyz.serenitty.big.contract.WidgetSign
 import xyz.serenitty.big.state.readWidgetSign
 import xyz.serenitty.big.state.signDao
 import kotlinx.coroutines.CancellationException
@@ -48,21 +49,7 @@ internal fun refreshWidgets(context: Context, provider: Class<out SignWidgetProv
                 val ids = withContext(Dispatchers.IO) { manager.getAppWidgetIds(ComponentName(app, provider)) }
                 if (ids.isEmpty()) return@refresh
                 if (provider == PhraseWidgetProvider::class.java) {
-                    for (id in ids) try {
-                        updatePhraseWidget(app, id)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (failure: Exception) {
-                        Log.w("SignWidget", "Could not refresh a pinned phrase", failure)
-                        // Replace any stale text even if bitmap rendering failed.
-                        val fallback = RemoteViews(app.packageName, R.layout.platform_widget).apply {
-                            setImageViewResource(R.id.platform_widget_sign, R.drawable.platform_widget_preview)
-                            setContentDescription(R.id.platform_widget_sign, app.getString(R.string.platform_phrase_choose))
-                            setOnClickPendingIntent(R.id.platform_widget_sign, choosePhrase(app, id))
-                        }
-                        try { manager.updateAppWidget(id, fallback) }
-                        catch (e: RuntimeException) { Log.w("SignWidget", "Could not clear the widget", e) }
-                    }
+                    for (id in ids) refreshPhraseWidget(app, id)
                 } else {
                     val sign = readWidgetSign(app)
                     val open = PendingIntent.getActivity(app, 0, editorIntent(app, ACTION_OPEN_APP), PendingIntent.FLAG_IMMUTABLE)
@@ -87,31 +74,54 @@ internal suspend fun isCurrentPhrase(context: Context, entry: Entry.ShowPinned) 
     }
 }
 
-internal suspend fun updatePhraseWidget(context: Context, id: Int, newChoice: Long? = null) = phraseUpdates.withLock {
+internal suspend fun refreshPhraseWidget(
+    context: Context, id: Int, read: suspend (Long) -> WidgetSign = { signDao(context).readWidgetPhrase(it) },
+) = phraseUpdates.withLock {
     val manager = AppWidgetManager.getInstance(context)
-    val choice = newChoice ?: phraseChoice(context, id)
-    val phrase = signDao(context).readWidgetPhrase(choice)
-    if (phrase.text.isEmpty()) {
-        check(newChoice == null) { "That phrase is no longer pinned." }
-        publish(context, manager, id, phrase.settings, context.getString(R.string.platform_phrase_choose), choosePhrase(context, id))
-    } else {
-        val open = showPhrase(context, id, choice)
-        val text = widgetText(phrase.text)
-        if (newChoice == null) return@withLock publish(context, manager, id, phrase.settings, text, open)
-        val views = withContext(Dispatchers.IO) {
-            widgetViews(context, phrase.settings, text, open, manager.getAppWidgetOptions(id))
+    var choice = phraseChoice(context, id)
+    fun tap() = if (choice == 0L) choosePhrase(context, id) else showPhrase(context, id, choice)
+    try {
+        val phrase = read(choice)
+        // Only a successful read can tell us the phrase was unpinned.
+        if (phrase.text.isEmpty() && choice != 0L) {
+            choice = 0
+            withContext(Dispatchers.IO) { savePhraseChoice(context, id, 0) }
         }
-        // Once the choice reaches disk, finish publication or roll back even if the picker closes.
-        withContext(NonCancellable + Dispatchers.IO) {
-            val previous = phraseChoice(context, id)
-            check(manager.getAppWidgetInfo(id)?.provider == ComponentName(context, PhraseWidgetProvider::class.java))
-            try {
-                savePhraseChoice(context, id, choice)
-                manager.updateAppWidget(id, views)
-            } catch (failure: Exception) {
-                savePhraseChoice(context, id, previous)
-                throw failure
-            }
+        val text = if (choice == 0L) context.getString(R.string.platform_phrase_choose) else widgetText(phrase.text)
+        publish(context, manager, id, phrase.settings, text, tap())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Log.w("SignWidget", "Could not refresh a pinned phrase", failure)
+        // Hide stale text, but keep the tap target through a temporary storage or rendering failure.
+        val fallback = RemoteViews(context.packageName, R.layout.platform_widget).apply {
+            val label = if (choice == 0L) R.string.platform_phrase_choose else R.string.platform_widget_phrase
+            setImageViewResource(R.id.platform_widget_sign, R.drawable.platform_widget_preview)
+            setContentDescription(R.id.platform_widget_sign, context.getString(label))
+            setOnClickPendingIntent(R.id.platform_widget_sign, tap())
+        }
+        try { manager.updateAppWidget(id, fallback) }
+        catch (e: RuntimeException) { Log.w("SignWidget", "Could not clear the widget", e) }
+    }
+}
+
+internal suspend fun updatePhraseWidget(context: Context, id: Int, choice: Long) = phraseUpdates.withLock {
+    val manager = AppWidgetManager.getInstance(context)
+    val phrase = signDao(context).readWidgetPhrase(choice)
+    check(phrase.text.isNotEmpty()) { "That phrase is no longer pinned." }
+    val views = withContext(Dispatchers.IO) {
+        widgetViews(context, phrase.settings, widgetText(phrase.text), showPhrase(context, id, choice), manager.getAppWidgetOptions(id))
+    }
+    // Once the choice reaches disk, finish publication or roll back even if the picker closes.
+    withContext(NonCancellable + Dispatchers.IO) {
+        val previous = phraseChoice(context, id)
+        check(manager.getAppWidgetInfo(id)?.provider == ComponentName(context, PhraseWidgetProvider::class.java))
+        try {
+            savePhraseChoice(context, id, choice)
+            manager.updateAppWidget(id, views)
+        } catch (failure: Exception) {
+            savePhraseChoice(context, id, previous)
+            throw failure
         }
     }
 }
