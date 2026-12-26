@@ -66,6 +66,9 @@ big runs on Android 8.0 and later.
 Download the APK from the [latest release][releases] and open it on your
 phone. For automatic updates, tap the Obtainium badge above.
 
+The v0.0.1 APK predates Speak aloud, the Quick Settings tile and the Pinned
+phrase widget. To try them now, [build from source](#build-from-source).
+
 [releases]: https://github.com/hawkff/big/releases/latest
 
 ## How to use it
@@ -100,6 +103,10 @@ Swipe between the slides of a deck. Drag to scroll a long sign.
 
 - **Attention flash** swaps ink and paper across the screen to catch someone's
   eye, at most twice a second. Shake to flash is opt-in.
+- **Speak aloud** reads the sign or the current slide. Tap **Stop speaking**
+  to interrupt it. Speech also stops when you change slides or leave the
+  sign. If you have no offline voice for the language, install one in
+  Android's text-to-speech settings.
 - **Mirror** flips the sign so it reads right in a reflection.
 - **Lock** ignores taps and swipes until you unlock.
 - **Ticker** scrolls one sign sideways at a speed you set.
@@ -144,18 +151,28 @@ by default.
 
 - Share text or a link to big from another app. The app shows links as text
   without opening them.
-- Add the resizable home-screen widget. It shows the current sign and opens
-  it.
+- Edit Quick Settings and add the **big** tile. Tap it to open the editor.
+- Add the **Current sign** widget to see your sign on the home screen.
+  Tap it to edit.
+- Add a **Pinned phrase** widget and choose a phrase. Tap the widget to
+  show it full screen. It becomes your current sign and appears in Recents.
+  If you unpin the phrase, tap the widget to choose another. You can resize
+  either widget.
 - Long-press the launcher icon for Open App, Show Message and New Chat.
 
 ## Privacy
 
 big works without an account and has no network permission. It collects no
-analytics. Nothing leaves the phone unless you share or export it yourself.
+analytics. You choose what to share or export.
+
+When you tap **Speak aloud**, Android checks the language on supported
+phones. Your text-to-speech app receives the sign and reads it with a
+voice it lists as available offline. Chat bubbles have no speech button.
 
 Signs, settings and saved chats live in one encrypted database on the phone.
-Android cloud backup and device transfer skip it. Chat text never reaches the
-widget, the launcher shortcuts, History or a backup file.
+Android cloud backup and device transfer skip it. If you pin a chat message
+as a quick reply, you copy it into your signs. That copy can appear in
+widgets, History and sign backups.
 
 ## Move settings or messages
 
