@@ -229,7 +229,20 @@ class SignWidgetHostDeviceTest {
                 assertEquals("  Which platform?\n", store.ui.value.text)
             }
 
-            awaitStore { store.unpin(pinned.id) }
+            val oldTap = Entry.ShowPinned(pinned.id, id)
+            assertTrue(awaitStore { isCurrentPhrase(context, oldTap) })
+            val second = store.ui.value.favorites.single { it.preview == "Another phrase" }
+            awaitStore { updatePhraseWidget(context, id, second.id) }
+            await("the replacement phrase") { frame(view)?.takeIf { it.description == second.preview } }
+            assertTrue(!awaitStore { isCurrentPhrase(context, oldTap) })
+            val revision = store.ui.value.revision
+            val rejected = runCatching {
+                awaitStore { store.displayPinned(pinned.id) { isCurrentPhrase(context, oldTap) } }
+            }
+            assertTrue(rejected.exceptionOrNull() is IllegalStateException)
+            assertEquals(revision, store.ui.value.revision)
+            assertTrue(!store.ui.value.selectingRecent)
+            awaitStore { store.unpin(second.id) }
             await("a request to choose again") { frame(view)?.takeIf { it.description == choose } }
         } finally {
             onMain { host.stopListening() }

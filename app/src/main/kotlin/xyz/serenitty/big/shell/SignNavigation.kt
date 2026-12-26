@@ -52,7 +52,7 @@ internal class SignNavigation : ViewModel() {
     private var epoch = 0L
     private var quickReplyToken = 0L
     private var ui: StateFlow<SignUiState>? = null
-    private var actions: FeatureActions? = null
+    private lateinit var showPinned: suspend (Entry.ShowPinned) -> Unit
     private var beforeDisplay: suspend () -> Unit = {}
     // Display writes this class started that have not returned; the store finishes them in order.
     private var displaysInFlight = 0
@@ -61,10 +61,14 @@ internal class SignNavigation : ViewModel() {
     private var editorWinsThrough = Long.MIN_VALUE
 
     /** [beforeDisplay] finishes right before each display write starts. */
-    fun attach(ui: StateFlow<SignUiState>, actions: FeatureActions, restored: Boolean, beforeDisplay: suspend () -> Unit = {}) {
-        if (this.actions != null) return
+    fun attach(
+        ui: StateFlow<SignUiState>, actions: FeatureActions, restored: Boolean,
+        beforeDisplay: suspend () -> Unit = {},
+        showPinned: suspend (Entry.ShowPinned) -> Unit = { error("No widget handler") },
+    ) {
+        if (this.ui != null) return
         this.ui = ui
-        this.actions = actions
+        this.showPinned = showPinned
         this.beforeDisplay = beforeDisplay
         // Saved state with a new ViewModel means the process died; the restored route can predate a share committed before.
         if (restored) signRequested = true
@@ -86,7 +90,7 @@ internal class SignNavigation : ViewModel() {
         viewModelScope.launch {
             for (share in shares) try {
                 ui.first { it.ready && !it.error }
-                if (share.epoch == epoch) display(actions, share.text) { share.epoch == epoch }
+                if (share.epoch == epoch) display({ share.epoch == epoch }) { actions.displayText(share.text) }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { failed = true }
             finally { sharesInFlight-- }
@@ -119,7 +123,7 @@ internal class SignNavigation : ViewModel() {
             }
             is Entry.ShowPinned -> {
                 supersedePendingInput()
-                quickReply(checkNotNull(actions), entry.id, show = true) {}
+                showWhenReady { showPinned(entry) }
             }
         }
     }
@@ -156,40 +160,41 @@ internal class SignNavigation : ViewModel() {
         val token = ++quickReplyToken
         viewModelScope.launch {
             try {
-                // A widget can ask before the store has loaded.
-                ui?.first { it.ready || it.error }
-                if (token != quickReplyToken) return@launch
                 val text = actions.favoriteText(id)
                 if (token != quickReplyToken) return@launch
-                if (show) display(actions, text) { token == quickReplyToken } else edit(text)
+                if (show) display({ token == quickReplyToken }) { actions.displayText(text) } else edit(text)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (token == quickReplyToken) failed = true }
         }
     }
 
     /** Shows [text] that a screen has already loaded, unless newer sign input arrives before the write. */
-    fun showText(actions: FeatureActions, text: String) {
+    fun showText(actions: FeatureActions, text: String) = showWhenReady { actions.displayText(text) }
+
+    private fun showWhenReady(write: suspend () -> Unit) {
         historyOpen = false
         val token = ++quickReplyToken
         viewModelScope.launch {
-            try { display(actions, text) { token == quickReplyToken } }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { failed = true }
+            try {
+                ui?.first { it.ready || it.error }
+                if (token == quickReplyToken) display({ token == quickReplyToken }, write)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { if (token == quickReplyToken) failed = true }
         }
     }
 
     /**
-     * Writes [text] as the shown sign if it is still [wanted] once earlier work has finished. An editor request
+     * Starts [write] if it is still [wanted] once earlier work has finished. An editor request
      * made before the write returns keeps the editor open.
      */
-    private suspend fun display(actions: FeatureActions, text: String, wanted: () -> Boolean) {
+    private suspend fun display(wanted: () -> Boolean, write: suspend () -> Unit) {
         beforeDisplay()
         // Newer input, such as Open App or another share, may have arrived while removals finished.
         if (!wanted()) return
         historyOpen = false
         displaysInFlight++
         try {
-            actions.displayText(text)
+            write()
         } finally {
             displaysInFlight--
             if (heldDisplays > 0 && --heldDisplays == 0) editorWinsThrough = ui?.value?.selectionVersion ?: Long.MIN_VALUE

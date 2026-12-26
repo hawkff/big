@@ -1,5 +1,6 @@
 package xyz.serenitty.big.platform
 
+import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
@@ -83,7 +84,9 @@ class EntryTest {
         intent.setClassName("xyz.serenitty.big", "xyz.serenitty.big.MainActivity")
         assertEquals(Entry.Ignore, parseEntry(intent))
         intent.setClassName("xyz.serenitty.big", PHRASE_ALIAS)
-        assertEquals(Entry.ShowPinned(7), parseEntry(intent))
+        assertEquals(Entry.Ignore, parseEntry(intent))
+        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 3)
+        assertEquals(Entry.ShowPinned(7, 3), parseEntry(intent))
         assertEquals(Entry.Ignore, parseEntry(intent.setData(null)))
         assertEquals(Entry.Ignore, parseEntry(intent.setData(Uri.parse("big-phrase:invalid"))))
     }

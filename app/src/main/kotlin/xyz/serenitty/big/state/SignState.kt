@@ -206,14 +206,16 @@ internal class SignState(private val store: SignStore, private val scope: Corout
     }
     override suspend fun deleteDeck(id: Long) = request { publishDecks(store.deleteDeck(id)) }
 
-    override suspend fun displayText(text: String) = displayText(text, owner = null)
+    override suspend fun displayText(text: String) = display(owner = null) { text }
 
     /** [owner] is recorded as [SignUiState.selectionOwner], so only its window presents the selection. */
-    suspend fun displayText(text: String, owner: Any?) {
-        require(text.isNotBlank()) { "A sign cannot be blank." }
+    suspend fun display(owner: Any?, textToShow: suspend SignStore.() -> String) {
         checkAvailable()
         beginSelection()
         request(onFailure = ::endSelection) {
+            // Resolve a pin inside the same ordered request as the write, after any pending unpin.
+            val text = store.textToShow()
+            require(text.isNotBlank()) { "A sign cannot be blank." }
             val result = store.recordRecent(text)
             publishSelection(text, owner) { it.withRecents(result.value, result.revision) }
         }

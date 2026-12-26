@@ -1,5 +1,6 @@
 package xyz.serenitty.big.platform
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import xyz.serenitty.big.MainActivity
@@ -18,7 +19,7 @@ sealed interface Entry {
     data object NewChat : Entry
     data class Show(val text: String) : Entry
     /** A pinned phrase by its ID; the intent carries no text. */
-    data class ShowPinned(val id: Long) : Entry
+    data class ShowPinned(val id: Long, val widgetId: Int) : Entry
     data object Invalid : Entry
 }
 
@@ -31,7 +32,8 @@ fun parseEntry(intent: Intent): Entry {
         if (intent.component?.className != PHRASE_ALIAS) return Entry.Ignore
         val data = intent.data?.takeIf { it.scheme == PHRASE_SCHEME } ?: return Entry.Ignore
         val id = data.schemeSpecificPart?.toLongOrNull() ?: return Entry.Ignore
-        return if (id > 0) Entry.ShowPinned(id) else Entry.Ignore
+        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        return if (id > 0 && widgetId > 0) Entry.ShowPinned(id, widgetId) else Entry.Ignore
     }
     if (action != Intent.ACTION_SEND && action != ACTION_SHOW_MESSAGE && action != ACTION_OPEN_APP && action != ACTION_NEW_CHAT) {
         return Entry.Ignore

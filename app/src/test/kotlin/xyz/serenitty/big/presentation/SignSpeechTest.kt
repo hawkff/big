@@ -45,6 +45,8 @@ class SignSpeechTest {
         speech.start("Gate 4")
         assertTrue(speech.failed)
         assertFalse(speech.speaking)
+        speech.stop()
+        assertFalse(speech.failed)
     }
 
     @Test fun longTextSplitsAtSpacesWithoutBreakingAPairOrLosingText() {
@@ -54,8 +56,10 @@ class SignSpeechTest {
         assertEquals(listOf("a" + " ".repeat(7)), speechParts("a" + " ".repeat(20), 8).toList())
         assertEquals(listOf("abc", "\r\nx"), speechParts("abc\r\nx", 4).toList())
         val text = "word ".repeat(2_000) + "x".repeat(9_000)
-        val parts = speechParts(text, 4_000)
-        assertTrue(parts.all { it.length <= 4_000 })
+        assertEquals(listOf(3999), speechParts("x".repeat(3999), 3999).map { it.length }.toList())
+        assertEquals(listOf(3999, 1), speechParts("x".repeat(4000), 3999).map { it.length }.toList())
+        val parts = speechParts(text, 3999)
+        assertTrue(parts.all { it.length < 4000 })
         assertEquals(text, parts.joinToString(""))
     }
 }

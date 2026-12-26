@@ -69,13 +69,17 @@ private fun phraseChoices(context: Context) = context.getSharedPreferences("phra
 /** The pinned phrase the widget [widgetId] shows, or 0 before one is chosen. */
 internal fun phraseChoice(context: Context, widgetId: Int) = phraseChoices(context).getLong("$widgetId", 0)
 
-internal fun savePhraseChoice(context: Context, widgetId: Int, phraseId: Long) =
-    phraseChoices(context).edit { putLong("$widgetId", phraseId) }
+internal fun savePhraseChoice(context: Context, widgetId: Int, phraseId: Long) {
+    val editor = phraseChoices(context).edit()
+    if (phraseId == 0L) editor.remove("$widgetId") else editor.putLong("$widgetId", phraseId)
+    check(editor.commit()) { "Could not save the widget choice." }
+}
 
 internal fun showPhrase(context: Context, widgetId: Int, phraseId: Long): PendingIntent = PendingIntent.getActivity(
     context, widgetId, editorIntent(context, ACTION_SHOW_PINNED)
         // Extras don't distinguish PendingIntents. Keep the prior tap target until its bitmap is replaced.
-        .setClassName(context, PHRASE_ALIAS).setData(Uri.fromParts(PHRASE_SCHEME, phraseId.toString(), null)),
+        .setClassName(context, PHRASE_ALIAS).setData(Uri.fromParts(PHRASE_SCHEME, phraseId.toString(), null))
+        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId),
     PendingIntent.FLAG_IMMUTABLE,
 )
 

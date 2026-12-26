@@ -26,7 +26,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -61,7 +63,7 @@ internal class SignSpeech(
                 throw cancelled
             } catch (_: RuntimeException) {
                 // A missing or disconnected system service must not close the sign.
-                failed = true
+                if (isActive) failed = true
             }
         }
         next.invokeOnCompletion { if (job === next) job = null }
@@ -69,7 +71,11 @@ internal class SignSpeech(
         next.start()
     }
 
-    fun stop() { job?.cancel() }
+    fun stop() {
+        job?.cancel()
+        failed = false
+        muted = false
+    }
 }
 
 /** Speech for the sign on screen; it stops when the app leaves the foreground or the presentation closes. */
@@ -93,12 +99,15 @@ private suspend fun Context.speakSign(text: String): Boolean {
         if (withTimeoutOrNull(ENGINE_START_MILLIS) { ready.await() } != TextToSpeech.SUCCESS) return false
         if (!withContext(Dispatchers.IO) { tts.chooseVoice(detectLanguage(this@speakSign, text)) }) return false
         // Submit only one part at a time, even for a multi-megabyte paste.
-        for (part in speechParts(text, TextToSpeech.getMaxSpeechInputLength())) {
+        // Android 8 rejects input equal to the advertised maximum.
+        for (part in speechParts(text, TextToSpeech.getMaxSpeechInputLength() - 1)) {
             if (!tts.readPart(part)) return false
         }
         return true
     } finally {
-        try { tts.stop() } finally { tts.shutdown() }
+        withContext(NonCancellable + Dispatchers.IO) {
+            try { tts.stop() } finally { tts.shutdown() }
+        }
     }
 }
 
